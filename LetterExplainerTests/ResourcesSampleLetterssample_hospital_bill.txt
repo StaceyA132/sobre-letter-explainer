@@ -1,0 +1,60 @@
+VALLEY GENERAL HOSPITAL
+1200 Meadow Drive, Springfield, IL 62701
+Billing Department: (800) 555-0142
+
+PATIENT STATEMENT
+
+Patient Name:  Jordan Rivera
+Account Number:  VGH-2024-087432
+Statement Date:  November 14, 2024
+Due Date:  December 14, 2024
+
+─────────────────────────────────────────────────────────
+SERVICE SUMMARY
+─────────────────────────────────────────────────────────
+
+Date of Service:  October 3, 2024
+Facility:        Valley General Hospital – Outpatient Surgery Center
+Procedure:       Arthroscopic procedure, right knee (CPT 29881)
+Attending:       Dr. Patricia Nguyen, MD
+
+─────────────────────────────────────────────────────────
+CHARGES AND PAYMENTS
+─────────────────────────────────────────────────────────
+
+Total Billed to Insurance:          $4,820.00
+Insurance Payment (BlueCross Plan): ($3,210.00)
+Contractual Adjustment:              ($812.00)
+Applied to Deductible:               $590.00
+Co-insurance (20%):                  $218.00
+
+BALANCE DUE FROM PATIENT:             $808.00
+
+─────────────────────────────────────────────────────────
+PAYMENT OPTIONS
+─────────────────────────────────────────────────────────
+
+Please pay the balance of $808.00 by December 14, 2024
+to avoid a late fee of $25.00.
+
+You may pay by:
+  • Online:  valleygeneral.example/pay (use account number VGH-2024-087432)
+  • Phone:   (800) 555-0142, Monday–Friday 8 a.m.–5 p.m. CT
+  • Mail:    Valley General Hospital, PO Box 7700, Springfield, IL 62702
+  • In Person: Billing Office, Main Lobby, Monday–Friday 8 a.m.–4 p.m.
+
+If you are unable to pay in full, please call us at (800) 555-0142
+to ask about our interest-free payment plan. Plans of 3, 6, or 12 months
+are available for balances over $200.00.
+
+If you believe this statement contains an error, please contact our
+Billing Department within 30 days of this statement date.
+
+This statement reflects your responsibility after insurance processing.
+If your insurance has not yet processed this claim, the balance shown
+may change. Questions about your insurance coverage should be directed
+to BlueCross at the number on your insurance card.
+
+Valley General Hospital is a non-profit community hospital.
+Financial assistance may be available. Ask for our Financial Counseling
+Office at extension 4400.

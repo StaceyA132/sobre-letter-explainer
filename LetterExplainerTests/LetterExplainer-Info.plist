@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>NSCameraUsageDescription</key>
+	<string>Sobre uses the camera to scan your letters.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Sobre reads photos of letters from your library.</string>
+</dict>
+</plist>
