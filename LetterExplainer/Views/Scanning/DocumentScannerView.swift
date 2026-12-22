@@ -14,6 +14,7 @@
 // ──────────────────────────────────────────────────────────────────────────
 
 import SwiftUI
+import UIKit
 import VisionKit
 
 // MARK: – Result type

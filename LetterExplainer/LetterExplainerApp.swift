@@ -1,23 +1,16 @@
-//
-//  LetterExplainerApp.swift
-//  LetterExplainer
-//
-//  Created by Stacey A on 12/22/26.
-//
+// LetterExplainerApp.swift
 
 import SwiftUI
 import SwiftData
 
 @main
 struct LetterExplainerApp: App {
-    var sharedModelContainer: ModelContainer = {
-        let schema = Schema([
-            Item.self,
-        ])
-        let modelConfiguration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)
 
+    var sharedModelContainer: ModelContainer = {
+        let schema = Schema([Letter.self])
+        let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)
         do {
-            return try ModelContainer(for: schema, configurations: [modelConfiguration])
+            return try ModelContainer(for: schema, configurations: [config])
         } catch {
             fatalError("Could not create ModelContainer: \(error)")
         }
@@ -25,8 +18,10 @@ struct LetterExplainerApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            HomeView()
         }
         .modelContainer(sharedModelContainer)
     }
 }
+
+

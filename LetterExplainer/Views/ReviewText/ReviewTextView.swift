@@ -3,6 +3,7 @@
 // user can verify accuracy, correct mistakes, and confirm the language.
 
 import SwiftUI
+import UIKit
 import NaturalLanguage
 
 struct ReviewTextView: View {
@@ -36,7 +37,7 @@ struct ReviewTextView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        Group {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
 

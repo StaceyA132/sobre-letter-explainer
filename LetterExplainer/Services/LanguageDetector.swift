@@ -68,25 +68,19 @@ actor LanguageDetector {
     /// on.  If we show "Swahili" in the picker but Vision can't read it, the
     /// explanation step will fail.  Filtering keeps choices realistic.
     func supportedHypotheses(from text: String) async -> [LanguageHypothesis] {
-        // Ask Vision which language codes it can recognise.
-        let supported: Set<String>
-        do {
-            // RecognizeDocumentsRequest exposes supportedRecognitionLanguages.
-            let request = RecognizeDocumentsRequest()
-            let visionLanguages = try await request.supportedRecognitionLanguages()
-            supported = Set(visionLanguages.map { $0 })
-        } catch {
-            // If we can't get the list, return all hypotheses unfiltered.
-            return detect(text: text)
+        let supported = Self.visionSupportedLanguageCodes()
+        guard !supported.isEmpty else { return detect(text: text) }
+        return detect(text: text).filter { h in
+            let c = h.code.rawValue
+            return supported.contains(c) ||
+                   supported.contains(where: { $0.hasPrefix(c) || c.hasPrefix($0) })
         }
+    }
 
-        return detect(text: text).filter { hypothesis in
-            // NLLanguage codes are BCP-47 (e.g. "en", "es-419").
-            // Vision codes may include region tags – check prefix match too.
-            let code = hypothesis.code.rawValue
-            return supported.contains(code) ||
-                   supported.contains(where: { $0.hasPrefix(code) })
-        }
+    private static func visionSupportedLanguageCodes() -> Set<String> {
+        let request = RecognizeTextRequest()
+        let languages = request.supportedRecognitionLanguages   // property, no ()
+        return Set(languages.compactMap { $0.minimalIdentifier })
     }
 
     /// Convenience: return just the best guess as an NLLanguage.

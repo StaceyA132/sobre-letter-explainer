@@ -1,6 +1,7 @@
 // Views/Home/HomeView.swift
 
 import SwiftUI
+import UIKit
 import SwiftData
 import PhotosUI
 import VisionKit
@@ -46,7 +47,8 @@ struct HomeView: View {
                         },
                         onRescan: {
                             navigationPath.removeLast()
-                            showScanner = true
+                            // The simulator has no camera scanner.
+                            showScanner = VNDocumentCameraViewController.isScanningSupported
                         }
                     )
                 }
@@ -292,7 +294,7 @@ struct HomeView: View {
             navigationPath.append(letter)
         } catch let reason as ExplainerUnavailableReason {
             flowState = .idle
-            show(error: reason.localizedDescription ?? "Apple Intelligence is not available.")
+            show(error: reason.localizedDescription)
         } catch {
             flowState = .idle
             show(error: error.localizedDescription)

@@ -185,7 +185,7 @@ struct LetterDetailView: View {
                 }
 
                 // Quote from the original letter
-                Text(""\(action.quote)"")
+                Text("“\(action.quote)”")
                     .font(.airmailBody(.caption))
                     .foregroundStyle(Color.airmailMuted)
                     .italic()
@@ -209,7 +209,7 @@ struct LetterDetailView: View {
                 Text(phone.number)
                     .font(.airmailBody(.body).weight(.semibold))
                     .foregroundStyle(Color.airmailText)
-                Text(""\(phone.quote)"")
+                Text("“\(phone.quote)”")
                     .font(.airmailBody(.caption))
                     .foregroundStyle(Color.airmailMuted)
                     .italic()

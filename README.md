@@ -72,7 +72,7 @@ The model can only read about 4 000 tokens at once (roughly 3 000 words). If the
 ## Requirements
 
 - iPhone with Apple Intelligence support (iPhone 15 Pro or later recommended)
-- iOS 27 or later
+- iOS 26 or later
 - Apple Intelligence turned on in Settings → Apple Intelligence & Siri
 
 ---

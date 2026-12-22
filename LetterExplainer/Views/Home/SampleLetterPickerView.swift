@@ -12,11 +12,11 @@ struct SampleLetter: Identifiable {
 }
 
 struct SampleLetterPickerView: View {
-
+    
     var onSelect: (String) -> Void
-
+    
     @Environment(\.dismiss) private var dismiss
-
+    
     private let samples: [SampleLetter] = [
         SampleLetter(
             title: "Hospital bill",
@@ -37,7 +37,7 @@ struct SampleLetterPickerView: View {
             flagEmoji: "🇫🇷"
         )
     ]
-
+    
     var body: some View {
         NavigationStack {
             List(samples) { sample in
@@ -76,18 +76,22 @@ struct SampleLetterPickerView: View {
             }
         }
     }
-
-    // ─────────────────────────────────────────────────────────────
+    
     // MARK: – Helpers
-    // ─────────────────────────────────────────────────────────────
 
-    private func loadSampleText(filename: String) -> String? {
-        guard let url = Bundle.main.url(forResource: filename,
-                                        withExtension: "txt",
-                                        subdirectory: "SampleLetters"),
-              let text = try? String(contentsOf: url, encoding: .utf8) else {
+    // Tries the SampleLetters subfolder first, then the flat bundle root.
+    // Filesystem-synced Xcode projects may copy resources without the subfolder.
+    static func loadText(filename: String) -> String? {
+        let url = Bundle.main.url(forResource: filename, withExtension: "txt",
+                                  subdirectory: "SampleLetters")
+               ?? Bundle.main.url(forResource: filename, withExtension: "txt")
+        guard let url, let text = try? String(contentsOf: url, encoding: .utf8) else {
             return nil
         }
         return text
+    }
+
+    private func loadSampleText(filename: String) -> String? {
+        Self.loadText(filename: filename)
     }
 }

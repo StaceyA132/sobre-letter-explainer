@@ -14,6 +14,7 @@
 import Foundation
 import Vision
 import UIKit
+import ImageIO
 
 /// Errors that TextReader can throw.
 enum TextReaderError: LocalizedError {
@@ -48,7 +49,9 @@ actor TextReader {
         guard let cgImage = image.cgImage else {
             throw TextReaderError.recognitionFailed("Could not get CGImage from UIImage.")
         }
-        return try await recognise(cgImage: cgImage)
+        // Photos often store "turn me sideways" as a separate note, so pass it on.
+        return try await recognise(cgImage: cgImage,
+                                   orientation: Self.cgOrientation(image.imageOrientation))
     }
 
     /// Recognise text across multiple page images.
@@ -75,10 +78,25 @@ actor TextReader {
     // MARK: – Private implementation
     // ─────────────────────────────────────────────────────────────
 
-    private func recognise(cgImage: CGImage) async throws -> String {
-        // RecognizeDocumentsRequest is Vision's high-accuracy document scanner.
-        // It's optimised for dense, multi-column text like bills and letters.
-        var request = RecognizeDocumentsRequest()
+    private static func cgOrientation(_ o: UIImage.Orientation) -> CGImagePropertyOrientation {
+        switch o {
+        case .up:            return .up
+        case .down:          return .down
+        case .left:          return .left
+        case .right:         return .right
+        case .upMirrored:    return .upMirrored
+        case .downMirrored:  return .downMirrored
+        case .leftMirrored:  return .leftMirrored
+        case .rightMirrored: return .rightMirrored
+        @unknown default:    return .up
+        }
+    }
+
+    private func recognise(cgImage: CGImage,
+                           orientation: CGImagePropertyOrientation) async throws -> String {
+        // RecognizeTextRequest is Vision's high-accuracy text recogniser,
+        // optimised for dense text like bills and letters.
+        var request = RecognizeTextRequest()
 
         // .accurate is slower but much better on small fonts and mixed scripts.
         request.recognitionLevel = .accurate
@@ -88,8 +106,8 @@ actor TextReader {
         request.automaticallyDetectsLanguage = true
 
         // Perform the request on the CGImage.
-        let handler = ImageRequestHandler(cgImage)
-        let results: [RecognizedDocumentObservation]
+        let handler = ImageRequestHandler(cgImage, orientation: orientation)
+        let results: [RecognizedTextObservation]
 
         do {
             results = try await handler.perform(request)
@@ -97,10 +115,10 @@ actor TextReader {
             throw TextReaderError.recognitionFailed(error.localizedDescription)
         }
 
-        // Join all recognised blocks into one string, separated by newlines.
+        // Each observation has a topCandidates list – we take the best one.
+        // We join all blocks into one string, separated by newlines.
         let text = results
-            .flatMap { $0.recognizedText }  // Each observation contains text blocks
-            .map { $0.string }
+            .compactMap { $0.topCandidates(1).first?.string }
             .joined(separator: "\n")
 
         if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
