@@ -5,6 +5,7 @@ import UIKit
 import SwiftData
 import PhotosUI
 import VisionKit
+import Translation
 
 @MainActor
 struct HomeView: View {
@@ -20,6 +21,7 @@ struct HomeView: View {
     @State private var flowState: FlowState = .idle
     @State private var photoPickerItem: PhotosPickerItem?
     @State private var errorMessage: String?
+    @State private var translationBridge = TranslationBridge()
 
     var body: some View {
         NavigationStack(path: $navigationPath) {
@@ -59,6 +61,11 @@ struct HomeView: View {
                 if let msg = errorMessage { errorBanner(msg) }
             }
         }
+        .environment(translationBridge)
+        // Apple gives us a translation session here when the bridge asks for one.
+        .translationTask(translationBridge.configuration) { session in
+            await translationBridge.run(session)
+        }
         .fullScreenCover(isPresented: $showScanner) {
             DocumentScannerView { result in
                 showScanner = false
@@ -91,6 +98,8 @@ struct HomeView: View {
                 .foregroundStyle(Color.airmailText)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 24)
+
+            LanguageChoiceButton()
 
             if VNDocumentCameraViewController.isScanningSupported {
                 Button {
@@ -297,7 +306,9 @@ struct HomeView: View {
     private func startExplaining(pages: [String], languageCode: String) async {
         flowState = .processing("Sobre is reading your letter…\nThis stays on your iPhone.")
         do {
-            let explanation = try await LetterExplainerService.shared
+            let explanation = try await ForeignLetterExplainer(
+                translator: Translator(bridge: translationBridge)
+            )
                 .explain(pages: pages, languageCode: languageCode)
             let letter = Letter(pages: pages, languageCode: languageCode)
             letter.explanationJSON = try explanation.encoded()

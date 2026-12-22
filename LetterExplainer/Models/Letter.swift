@@ -10,6 +10,9 @@ final class Letter {
     var languageCode: String
     var explanationJSON: Data?
 
+    /// Saved translations, one per language, so each is only made once.
+    var translationsJSON: Data?
+
     var displayTitle: String {
         "Letter – \(dateAdded.formatted(date: .abbreviated, time: .omitted))"
     }
@@ -18,5 +21,21 @@ final class Letter {
         self.dateAdded    = Date()
         self.pages        = pages
         self.languageCode = languageCode
+    }
+
+    func savedTranslation(for language: AppLanguage) -> TranslatedExplanation? {
+        allTranslations[language.id]
+    }
+
+    func save(_ translation: TranslatedExplanation, for language: AppLanguage) {
+        var all = allTranslations
+        all[language.id] = translation
+        translationsJSON = try? JSONEncoder().encode(all)
+    }
+
+    private var allTranslations: [String: TranslatedExplanation] {
+        guard let translationsJSON else { return [:] }
+        return (try? JSONDecoder().decode([String: TranslatedExplanation].self,
+                                          from: translationsJSON)) ?? [:]
     }
 }

@@ -7,7 +7,8 @@
 //   2. The languages rush together into one big "Welcome".
 //   3. The word turns into an envelope. It opens and a letter with the name
 //      "Sobre" slides out.
-//   4. The privacy sentence and the Continue button fade in.
+//   4. The privacy sentence, the language choice and the Continue button
+//      fade in.
 //
 // A tap jumps to the end. If Reduce Motion is on, everything simply fades in.
 // VoiceOver reads the name and tagline, not every greeting.
@@ -229,6 +230,7 @@ private struct WelcomeFooter: View {
                 .font(.airmailBody(.subheadline))
                 .foregroundStyle(Color.welcomeInk.opacity(0.75))
                 .multilineTextAlignment(.center)
+            LanguageChoiceButton()
             Button("Continue", action: onFinish)
                 .buttonStyle(.airmail)
         }

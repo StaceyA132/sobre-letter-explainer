@@ -401,6 +401,7 @@
 				DEVELOPMENT_TEAM = 6S929XYJFN;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Sobre;
 				INFOPLIST_KEY_NSCameraUsageDescription = "Sobre uses the camera to scan your letters.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
@@ -436,6 +437,7 @@
 				DEVELOPMENT_TEAM = 6S929XYJFN;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Sobre;
 				INFOPLIST_KEY_NSCameraUsageDescription = "Sobre uses the camera to scan your letters.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;

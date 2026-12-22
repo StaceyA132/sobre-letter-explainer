@@ -20,6 +20,27 @@ struct LetterDetailView: View {
     @State private var checkResult: FactCheckResult?
     @State private var decodeError: String?
 
+    // The person's language
+    @AppStorage("myLanguage") private var myLanguageID = AppLanguage.phoneLanguage.id
+    @Environment(TranslationBridge.self) private var translationBridge
+    @State private var translation: TranslatedExplanation?
+    @State private var labels = ScreenLabels()
+    @State private var showEnglish = false
+    @State private var isTranslating = false
+    @State private var translationError: String?
+    @State private var speaker = Speaker()
+
+    private var myLanguage: AppLanguage { AppLanguage(id: myLanguageID) }
+
+    /// The language on screen right now.
+    private var shownLanguage: AppLanguage {
+        translation == nil || showEnglish ? .english : myLanguage
+    }
+
+    private var shownLabels: ScreenLabels {
+        shownLanguage.isEnglish ? ScreenLabels() : labels
+    }
+
     // For the "See it in the letter" sheet
     @State private var highlightedQuote: HighlightedQuote?
 
@@ -28,6 +49,7 @@ struct LetterDetailView: View {
             VStack(alignment: .leading, spacing: 24) {
                 if let exp = explanation, let result = checkResult {
                     typeSenderHeader(exp)
+                    languageBar(exp)
                     doThisByCardIfConfirmed(exp: exp, result: result)
                     summaryCard(exp: exp, result: result)
                     actionsCard(exp: exp, result: result)
@@ -52,7 +74,11 @@ struct LetterDetailView: View {
         .background(Color.airmailBackground.ignoresSafeArea())
         .navigationTitle("Your letter")
         .navigationBarTitleDisplayMode(.large)
+        // Arabic, Hebrew and similar languages read from right to left.
+        .environment(\.layoutDirection, shownLanguage.isRightToLeft ? .rightToLeft : .leftToRight)
         .onAppear(perform: loadAndCheck)
+        .task(id: myLanguageID) { await translateIfNeeded() }
+        .onDisappear { speaker.stop() }
         .sheet(item: $highlightedQuote) { quote in
             LetterTextView(pages: letter.pages, highlight: quote.text)
         }
@@ -81,6 +107,79 @@ struct LetterDetailView: View {
     }
 
     // ─────────────────────────────────────────────────────────────
+    // MARK: – Language switch and Listen button
+    // ─────────────────────────────────────────────────────────────
+
+    @ViewBuilder
+    private func languageBar(_ exp: LetterExplanation) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            LanguageChoiceButton()
+
+            if isTranslating {
+                HStack(spacing: 8) {
+                    ProgressView()
+                    Text("Translating to \(myLanguage.ownName)…")
+                }
+                .font(.airmailBody(.subheadline))
+                .foregroundStyle(Color.airmailMuted)
+            }
+
+            if let translation {
+                Picker("Language", selection: $showEnglish) {
+                    Text(myLanguage.ownName).tag(false)
+                    Text("English").tag(true)
+                }
+                .pickerStyle(.segmented)
+
+                if translation.isPartlyEnglish && !showEnglish {
+                    Text("Some parts stayed in English because the numbers changed in translation.")
+                        .font(.airmailBody(.caption))
+                        .foregroundStyle(Color.airmailMuted)
+                }
+            }
+
+            if let translationError {
+                Text(translationError)
+                    .font(.airmailBody(.caption))
+                    .foregroundStyle(Color.airmailRed)
+                Button("Try again") { Task { await translateIfNeeded() } }
+                    .font(.airmailBody(.subheadline).weight(.semibold))
+                    .foregroundStyle(Color.airmailBlue)
+            }
+
+            if Speaker.canSpeak(shownLanguage) {
+                Button {
+                    if speaker.isSpeaking {
+                        speaker.stop()
+                    } else {
+                        speaker.speak([shownSummary(exp)] + exp.actions.indices.map { shownStep($0, exp) },
+                                      in: shownLanguage)
+                    }
+                } label: {
+                    Label(speaker.isSpeaking ? "Stop" : "Listen",
+                          systemImage: speaker.isSpeaking ? "stop.fill" : "speaker.wave.2.fill")
+                        .font(.airmailBody(.subheadline).weight(.semibold))
+                        .foregroundStyle(Color.airmailBlue)
+                        .frame(minHeight: 44)
+                }
+            }
+        }
+        .onChange(of: showEnglish) { speaker.stop() }
+    }
+
+    private func shownSummary(_ exp: LetterExplanation) -> String {
+        guard !showEnglish, let translation else { return exp.summary }
+        return translation.summary
+    }
+
+    private func shownStep(_ index: Int, _ exp: LetterExplanation) -> String {
+        guard !showEnglish, let translation, index < translation.steps.count else {
+            return exp.actions[index].step
+        }
+        return translation.steps[index]
+    }
+
+    // ─────────────────────────────────────────────────────────────
     // MARK: – "Do this by" card
     // Only shown when the deadline has been confirmed in the letter.
     // ─────────────────────────────────────────────────────────────
@@ -94,7 +193,7 @@ struct LetterDetailView: View {
            }),
            let deadline = exp.actions[index].deadline {
             doThisByCard(deadline: deadline,
-                         step: exp.actions[index].step,
+                         step: shownStep(index, exp),
                          quote: exp.actions[index].quote)
         }
     }
@@ -112,7 +211,7 @@ struct LetterDetailView: View {
             .clipShape(.rect(topLeadingRadius: 16, topTrailingRadius: 16))
 
             VStack(alignment: .leading, spacing: 8) {
-                Label("Do this by", systemImage: "calendar.badge.exclamationmark")
+                Label(shownLabels[.doThisBy], systemImage: "calendar.badge.exclamationmark")
                     .font(.airmailBody(.subheadline).weight(.semibold))
                     .foregroundStyle(Color.airmailRed)
 
@@ -143,8 +242,8 @@ struct LetterDetailView: View {
 
     @ViewBuilder
     private func summaryCard(exp: LetterExplanation, result: FactCheckResult) -> some View {
-        sectionCard(title: "What it says", systemImage: "text.quote") {
-            Text(exp.summary)
+        sectionCard(title: shownLabels[.whatItSays], systemImage: "text.quote") {
+            Text(shownSummary(exp))
                 .font(.airmailBody(.body))
                 .foregroundStyle(Color.airmailText)
 
@@ -160,11 +259,12 @@ struct LetterDetailView: View {
 
     @ViewBuilder
     private func actionsCard(exp: LetterExplanation, result: FactCheckResult) -> some View {
-        sectionCard(title: "What to do", systemImage: "checklist") {
+        sectionCard(title: shownLabels[.whatToDo], systemImage: "checklist") {
             VStack(alignment: .leading, spacing: 16) {
                 ForEach(Array(exp.actions.enumerated()), id: \.offset) { index, action in
                     if index < result.actions.count {
                         actionRow(number: index + 1,
+                                  step: shownStep(index, exp),
                                   action: action,
                                   actionResult: result.actions[index])
                     }
@@ -175,6 +275,7 @@ struct LetterDetailView: View {
 
     @ViewBuilder
     private func actionRow(number: Int,
+                           step: String,
                            action: LetterAction,
                            actionResult: CheckedAction) -> some View {
         HStack(alignment: .top, spacing: 12) {
@@ -187,7 +288,7 @@ struct LetterDetailView: View {
                 .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 6) {
-                Text(action.step)
+                Text(step)
                     .font(.airmailBody(.body))
                     .foregroundStyle(Color.airmailText)
 
@@ -199,11 +300,11 @@ struct LetterDetailView: View {
                 // Deadline — only show if confirmed
                 if let deadline = action.deadline {
                     if actionResult.deadlineStatus == .confirmed {
-                        Label("By \(deadline)", systemImage: "calendar")
+                        Label(deadline, systemImage: "calendar")
                             .font(.airmailBody(.caption).weight(.semibold))
                             .foregroundStyle(Color.airmailRed)
                     } else {
-                        unconfirmedWarning(label: "Deadline")
+                        unconfirmedWarning()
                     }
                 }
 
@@ -214,7 +315,7 @@ struct LetterDetailView: View {
                             .font(.airmailBody(.caption))
                             .foregroundStyle(Color.airmailMuted)
                     } else {
-                        unconfirmedWarning(label: "Amount")
+                        unconfirmedWarning()
                     }
                 }
 
@@ -222,7 +323,7 @@ struct LetterDetailView: View {
                 if actionResult.quoteStatus == .confirmed {
                     confirmedBadge(quote: action.quote)
                 } else {
-                    unconfirmedWarning(label: "Quote")
+                    unconfirmedWarning()
                 }
             }
         }
@@ -249,7 +350,7 @@ struct LetterDetailView: View {
                         .foregroundStyle(Color.airmailText)
                     confirmedBadge(quote: phone.quote)
                 } else {
-                    unconfirmedWarning(label: "Phone number")
+                    unconfirmedWarning()
                 }
             }
         }
@@ -271,11 +372,11 @@ struct LetterDetailView: View {
     @ViewBuilder
     private func confirmedBadge(quote: String) -> some View {
         HStack(spacing: 6) {
-            Label("Confirmed", systemImage: "checkmark.circle.fill")
+            Label(shownLabels[.confirmed], systemImage: "checkmark.circle.fill")
                 .font(.airmailBody(.caption2).weight(.semibold))
                 .foregroundStyle(Color.airmailGreen)
 
-            Button("See it in the letter") {
+            Button(shownLabels[.seeInLetter]) {
                 highlightedQuote = HighlightedQuote(text: quote)
             }
             .font(.airmailBody(.caption2))
@@ -289,22 +390,21 @@ struct LetterDetailView: View {
     /// Warning shown when a fact could not be confirmed.
     /// Does NOT show the unconfirmed value — the user must check the letter.
     @ViewBuilder
-    private func unconfirmedWarning(label: String) -> some View {
-        Label("I couldn't confirm this. Please look at the letter.",
+    private func unconfirmedWarning() -> some View {
+        Label(shownLabels[.notConfirmed],
               systemImage: "exclamationmark.triangle.fill")
             .font(.airmailBody(.caption2))
             .foregroundStyle(Color.airmailRed)
             .padding(.horizontal, 8)
             .padding(.vertical, 3)
             .background(Capsule().fill(Color.airmailRed.opacity(0.08)))
-            .accessibilityLabel("\(label) could not be confirmed. Please check the letter.")
     }
 
     /// Warning shown when a number in the AI text isn't in the letter.
     @ViewBuilder
     private func flaggedNumbersWarning(numbers: [String]) -> some View {
         let list = numbers.joined(separator: ", ")
-        Label("I couldn't find \(list) in the letter. Please check.",
+        Label("\(shownLabels[.notFound]) \(list)",
               systemImage: "exclamationmark.triangle.fill")
             .font(.airmailBody(.caption2))
             .foregroundStyle(Color.airmailRed)
@@ -338,7 +438,7 @@ struct LetterDetailView: View {
     // ─────────────────────────────────────────────────────────────
 
     private var disclaimerView: some View {
-        Text("Sobre can make mistakes. It is not legal, medical or financial advice.")
+        Text(shownLabels[.disclaimer])
             .font(.airmailBody(.footnote))
             .foregroundStyle(Color.airmailMuted)
             .multilineTextAlignment(.center)
@@ -360,6 +460,52 @@ struct LetterDetailView: View {
             checkResult = result
         } catch {
             decodeError = "Could not read the saved explanation."
+        }
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // MARK: – Translating
+    // The facts are checked against the letter first. Only then do we
+    // translate the summary and steps.
+    // ─────────────────────────────────────────────────────────────
+
+    private func translateIfNeeded() async {
+        translation = nil
+        translationError = nil
+        isTranslating = false
+        speaker.stop()
+
+        let language = myLanguage
+        guard !language.isEnglish,
+              let data = letter.explanationJSON,
+              let exp = try? LetterExplanation.decode(from: data) else { return }
+
+        labels = ScreenLabels.saved(for: language) ?? ScreenLabels()
+        translation = letter.savedTranslation(for: language)
+
+        let translator = Translator(bridge: translationBridge)
+        do {
+            if translation == nil {
+                isTranslating = true
+                let result = try await translator.translate(exp, to: language)
+                guard !Task.isCancelled else { return }
+                letter.save(result, for: language)
+                translation = result
+                isTranslating = false
+            }
+            if ScreenLabels.saved(for: language) == nil {
+                let result = try await ScreenLabels.translate(to: language, using: translator)
+                guard !Task.isCancelled else { return }
+                labels = result
+            }
+        } catch {
+            guard !Task.isCancelled else { return }
+            isTranslating = false
+            // The labels can stay in English, but a missing translation needs a message.
+            if translation == nil {
+                translationError = "I couldn't translate this, so it's shown in English. "
+                    + error.localizedDescription
+            }
         }
     }
 }
