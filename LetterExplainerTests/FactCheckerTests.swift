@@ -229,6 +229,26 @@ struct FullCheckTests {
         #expect(result.phone?.numberStatus == .confirmed)
     }
 
+    private func checkPhone(_ number: String) -> CheckedPhone? {
+        let explanation = LetterExplanation(
+            letterType: .bill, sender: "Test", summary: "Call.", actions: [],
+            phoneNumber: LetterPhoneNumber(number: number, quote: "Call billing.")
+        )
+        return FactChecker.check(explanation: explanation, pages: [hospitalLetter]).phone
+    }
+
+    @Test("A real phone number is confirmed even if the AI's quote is wrong")
+    func phoneWithWrongQuote() {
+        let phone = checkPhone("800-555-0142")
+        #expect(phone?.numberStatus == .confirmed)
+        #expect(phone?.evidence == "You may call us at (800) 555-0142 Monday through Friday.")
+    }
+
+    @Test("A phone number that is not in the letter is unconfirmed")
+    func inventedPhone() {
+        #expect(checkPhone("(800) 555-0143")?.numberStatus == .unconfirmed)
+    }
+
     @Test("A number in the summary that is not in the letter is flagged")
     func inventedNumberInSummaryIsFlagged() {
         let explanation = LetterExplanation(

@@ -53,6 +53,8 @@ struct CheckedAction: Equatable {
 struct CheckedPhone: Equatable {
     var quoteStatus: FactCheckStatus
     var numberStatus: FactCheckStatus?
+    /// The line in the letter that proves the number, for "See it in the letter".
+    var evidence: String
 }
 
 /// The complete fact-check result for one letter explanation.
@@ -139,7 +141,35 @@ struct FactChecker {
             guard quoteStatus == .confirmed else { return .unconfirmed }
             return checkValueInQuote(phone.number, quote: phone.quote)
         }()
-        return CheckedPhone(quoteStatus: quoteStatus, numberStatus: numberStatus)
+        if numberStatus == .confirmed {
+            return CheckedPhone(quoteStatus: quoteStatus, numberStatus: .confirmed,
+                                evidence: phone.quote)
+        }
+        // The AI sometimes gives the right number with a wrong quote. The number
+        // is still a fact if the letter itself has it, so look for it there.
+        if let line = lineWithPhoneNumber(phone.number, in: letterText) {
+            return CheckedPhone(quoteStatus: quoteStatus, numberStatus: .confirmed, evidence: line)
+        }
+        return CheckedPhone(quoteStatus: quoteStatus, numberStatus: .unconfirmed, evidence: "")
+    }
+
+    /// Finds the line that contains a phone number. Compares only the digits,
+    /// because "(800) 555-0142" and "800-555-0142" are the same number.
+    static func lineWithPhoneNumber(_ number: String, in letterText: String) -> String? {
+        let wanted = number.filter(\.isNumber)
+        guard wanted.count >= 7 else { return nil }
+        // Phone-like pieces of text: digits joined by spaces, dots, dashes or brackets.
+        let pattern = "\\+?[(]?\\d[\\d ().\\-/]{5,}\\d"
+        for line in letterText.components(separatedBy: .newlines) {
+            var rest = line[...]
+            while let range = rest.range(of: pattern, options: .regularExpression) {
+                if rest[range].filter(\.isNumber) == wanted {
+                    return line.trimmingCharacters(in: .whitespaces)
+                }
+                rest = rest[range.upperBound...]
+            }
+        }
+        return nil
     }
 
     // ─────────────────────────────────────────────────────────────

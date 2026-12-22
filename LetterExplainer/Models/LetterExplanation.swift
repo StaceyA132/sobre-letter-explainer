@@ -53,13 +53,13 @@ struct LetterAction: Codable, Equatable {
     @Guide(description: "One clear action step written in plain English.")
     var step: String
 
-    @Guide(description: "The deadline for this step, copied exactly as it appears in the letter. Leave empty if none is stated.")
+    @Guide(description: "The date by which this step must be done, copied exactly as it appears in the letter. If the letter says to pay or reply by a date, put that date here. Leave empty if none is stated.")
     var deadline: String?
 
     @Guide(description: "Any money amount tied to this step, copied exactly as it appears in the letter. Leave empty if none is stated.")
     var amount: String?
 
-    @Guide(description: "The exact sentence or phrase from the letter that led to this step. Keep it in the letter's original language.")
+    @Guide(description: "The exact sentence from the letter that led to this step, including its date and amount if it has them. Keep it in the letter's original language.")
     var quote: String
 }
 

@@ -348,13 +348,14 @@ struct LetterDetailView: View {
                     Text(phone.number)
                         .font(.airmailBody(.body).weight(.semibold))
                         .foregroundStyle(Color.airmailText)
-                    confirmedBadge(quote: phone.quote)
+                    confirmedBadge(quote: result.evidence)
                 } else {
                     unconfirmedWarning()
                 }
             }
         }
         .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .airmailCard()
         .accessibilityElement(children: .combine)
         .accessibilityLabel(
@@ -430,6 +431,7 @@ struct LetterDetailView: View {
             content()
         }
         .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .airmailCard()
     }
 

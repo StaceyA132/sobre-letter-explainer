@@ -265,8 +265,8 @@ private struct EnvelopeView: View {
 
     private var flap: some View {
         FlapShape()
-            .fill(Color.airmailCard)
-            .overlay(FlapShape().stroke(Color.airmailBorder, lineWidth: 1.5))
+            .fill(Color.envelopeFlap)
+            .overlay(FlapShape().stroke(Color.envelopeEdge, lineWidth: 1.5))
             .frame(width: width, height: flapHeight)
             // Flipping it over its top edge opens the envelope.
             .scaleEffect(x: 1, y: flapOpen ? -1 : 1, anchor: .top)
@@ -277,18 +277,18 @@ private struct EnvelopeView: View {
         VStack(spacing: 6) {
             Text("Sobre")
                 .font(.system(size: 40, weight: .bold, design: .serif))
-                .foregroundStyle(Color.airmailText)
+                .foregroundStyle(Color.letterInk)
             Text("Know what it says.\nKnow what to do.")
                 .font(.system(size: 15))
-                .foregroundStyle(Color.airmailMuted)
+                .foregroundStyle(Color.letterInk.opacity(0.7))
                 .multilineTextAlignment(.center)
         }
         .padding(.top, 12)
         .frame(width: 230, height: 150, alignment: .top)
         .background(
             RoundedRectangle(cornerRadius: 6, style: .continuous)
-                .fill(Color.airmailCard)
-                .stroke(Color.airmailBorder, lineWidth: 1)
+                .fill(Color.letterPaper)
+                .stroke(Color.envelopeEdge, lineWidth: 1)
         )
         .offset(y: letterOut ? -120 : 0)
         .opacity(flapOpen ? 1 : 0)
@@ -296,12 +296,12 @@ private struct EnvelopeView: View {
 
     private var front: some View {
         RoundedRectangle(cornerRadius: 8, style: .continuous)
-            .fill(Color.airmailCard)
+            .fill(Color.envelopeFront)
             .overlay(alignment: .bottom) { stripe }
             .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .strokeBorder(Color.airmailBorder, lineWidth: 1.5)
+                    .strokeBorder(Color.envelopeEdge, lineWidth: 1.5)
             )
             .shadow(color: .black.opacity(0.12), radius: 10, y: 4)
     }
@@ -341,6 +341,16 @@ private extension Color {
     /// The same ink for every greeting, so the fast part never flashes colors.
     static let welcomeInk = adaptive(light: UIColor(red: 0.086, green: 0.149, blue: 0.247, alpha: 1),
                                      dark: UIColor(red: 0.86, green: 0.91, blue: 0.96, alpha: 1))
+
+    // Paper stays light in dark mode too, like the app icon.
+    static let letterPaper = Color(red: 0.99, green: 0.99, blue: 1.00)
+    static let letterInk = Color(red: 0.086, green: 0.149, blue: 0.247)
+    static let envelopeFront = adaptive(light: UIColor(red: 0.95, green: 0.97, blue: 0.98, alpha: 1),
+                                        dark: UIColor(red: 0.80, green: 0.85, blue: 0.90, alpha: 1))
+    static let envelopeFlap = adaptive(light: UIColor(red: 0.79, green: 0.86, blue: 0.94, alpha: 1),
+                                       dark: UIColor(red: 0.43, green: 0.54, blue: 0.66, alpha: 1))
+    static let envelopeEdge = adaptive(light: UIColor(red: 0.73, green: 0.81, blue: 0.90, alpha: 1),
+                                       dark: UIColor(red: 0.56, green: 0.66, blue: 0.76, alpha: 1))
 
     static func adaptive(light: UIColor, dark: UIColor) -> Color {
         Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? dark : light })
