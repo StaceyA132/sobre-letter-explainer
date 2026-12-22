@@ -6,6 +6,8 @@ import SwiftData
 @main
 struct LetterExplainerApp: App {
 
+    @AppStorage("hasSeenWelcome") private var hasSeenWelcome = false
+
     var sharedModelContainer: ModelContainer = {
         let schema = Schema([Letter.self])
         let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)
@@ -18,10 +20,14 @@ struct LetterExplainerApp: App {
 
     var body: some Scene {
         WindowGroup {
-            HomeView()
+            if hasSeenWelcome {
+                HomeView()
+            } else {
+                WelcomeView {
+                    hasSeenWelcome = true
+                }
+            }
         }
         .modelContainer(sharedModelContainer)
     }
 }
-
-
