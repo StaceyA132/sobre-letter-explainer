@@ -227,6 +227,7 @@ struct LetterDetailView: View {
                     .foregroundStyle(Color.airmailMuted)
             }
             .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .background(Color.airmailCard)
             .clipShape(.rect(bottomLeadingRadius: 16, bottomTrailingRadius: 16))
         }
