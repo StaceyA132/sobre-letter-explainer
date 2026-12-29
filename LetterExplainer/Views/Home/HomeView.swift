@@ -97,10 +97,13 @@ struct HomeView: View {
 
     private var heroSection: some View {
         VStack(spacing: 12) {
-            HomeEnvelope()
+            Text("Know what it says.\nKnow what to do.")
+                .font(.airmailHeading(.title3))
+                .foregroundStyle(Color.airmailMuted)
+                .frame(maxWidth: .infinity, alignment: .leading)
 
             LanguageChoiceButton()
-                .padding(.top, 6)
+                .padding(.top, 12)
 
             if VNDocumentCameraViewController.isScanningSupported {
                 Button {
@@ -118,7 +121,7 @@ struct HomeView: View {
                 VStack(spacing: 10) { secondaryButtons }
             }
         }
-        .padding(.horizontal, 24)
+        .padding(.horizontal, 20)
     }
 
     @ViewBuilder
@@ -160,7 +163,7 @@ struct HomeView: View {
                     letterRow(letter)
                 }
             }
-            .padding(.horizontal, 24)
+            .padding(.horizontal, 20)
         }
     }
 

@@ -11,8 +11,6 @@ extension Color {
     static let letterInk = Color(red: 0.086, green: 0.149, blue: 0.247)
     static let envelopeFront = adaptive(light: UIColor(red: 0.95, green: 0.97, blue: 0.98, alpha: 1),
                                         dark: UIColor(red: 0.80, green: 0.85, blue: 0.90, alpha: 1))
-    static let envelopeFold = adaptive(light: UIColor(red: 0.89, green: 0.93, blue: 0.96, alpha: 1),
-                                       dark: UIColor(red: 0.73, green: 0.79, blue: 0.86, alpha: 1))
     static let envelopeFlap = adaptive(light: UIColor(red: 0.79, green: 0.86, blue: 0.94, alpha: 1),
                                        dark: UIColor(red: 0.43, green: 0.54, blue: 0.66, alpha: 1))
     static let envelopeEdge = adaptive(light: UIColor(red: 0.73, green: 0.81, blue: 0.90, alpha: 1),
