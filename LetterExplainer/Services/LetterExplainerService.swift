@@ -126,7 +126,7 @@ actor LetterExplainerService {
             options: GenerationOptions(sampling: .greedy)
         )
 
-        return Self.cleaned(response.content)
+        return Self.cleaned(response.content, letterText: pages.joined(separator: "\n"))
     }
 
     // ─────────────────────────────────────────────────────────────
@@ -149,7 +149,7 @@ actor LetterExplainerService {
                 generating: LetterExplanation.self,
                 options: GenerationOptions(sampling: .greedy)
             )
-            allExplanations.append(Self.cleaned(response.content))
+            allExplanations.append(Self.cleaned(response.content, letterText: page))
         }
 
         return Self.merge(explanations: allExplanations)
@@ -178,7 +178,13 @@ actor LetterExplainerService {
 
     /// The model sometimes writes "" for a missing fact. Turn that into nil
     /// so the screen never shows an empty deadline or amount.
-    private static func cleaned(_ explanation: LetterExplanation) -> LetterExplanation {
+    ///
+    /// The model also sometimes copies "$808.00" as "€808.00". That is put right
+    /// first, but only when the letter itself proves it.
+    ///
+    /// If a step has no deadline, or its quote isn't really in the letter, look
+    /// for the amount's due date in the letter and use the letter's own words.
+    static func cleaned(_ explanation: LetterExplanation, letterText: String) -> LetterExplanation {
         func orNil(_ text: String?) -> String? {
             guard let text,
                   !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
@@ -187,12 +193,50 @@ actor LetterExplainerService {
         var result = explanation
         result.actions = explanation.actions.map { action in
             var action = action
-            action.deadline = orNil(action.deadline)
+            action.deadline = orNil(action.deadline) ?? MailStatus.dueDate(inQuote: action.quote)
             action.amount = orNil(action.amount)
+
+            action.quote = withLetterCurrency(action.quote, letterText: letterText) {
+                FactChecker.checkQuote($0, in: letterText) == .confirmed
+            }
+            action.amount = action.amount.map { amount in
+                withLetterCurrency(amount, letterText: letterText) {
+                    FactChecker.checkValueInQuote($0, quote: letterText) == .confirmed
+                }
+            }
+
+            let quoteIsReal = FactChecker.checkQuote(action.quote, in: letterText) == .confirmed
+            if action.deadline == nil || !quoteIsReal,
+               let amount = action.amount ?? firstDollarAmount(in: action.step),
+               let found = MailStatus.payBy(amount: amount, in: letterText) {
+                action.deadline = found.deadline
+                action.quote = found.quote
+                action.amount = amount
+            }
             return action
         }
         if orNil(explanation.phoneNumber?.number) == nil { result.phoneNumber = nil }
         return result
+    }
+
+    /// Swaps the currency signs in `text` for the one the letter uses.
+    ///
+    /// Returns `text` unchanged if it is already in the letter, if the letter
+    /// doesn't use exactly one currency, or if the swap still isn't in the letter.
+    private static func withLetterCurrency(_ text: String,
+                                           letterText: String,
+                                           isInLetter: (String) -> Bool) -> String {
+        let signs: Set<Character> = ["$", "€", "£"]
+        let used = signs.intersection(letterText)
+        guard !isInLetter(text), used.count == 1, let sign = used.first else { return text }
+
+        let swapped = String(text.map { signs.contains($0) ? sign : $0 })
+        return isInLetter(swapped) ? swapped : text
+    }
+
+    /// The first amount such as "$808.00" in a step.
+    private static func firstDollarAmount(in step: String) -> String? {
+        step.range(of: "\\$\\d+(?:[.,]\\d+)*", options: .regularExpression).map { String(step[$0]) }
     }
 
     // ─────────────────────────────────────────────────────────────

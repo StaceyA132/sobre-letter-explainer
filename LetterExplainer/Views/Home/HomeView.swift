@@ -16,6 +16,7 @@ struct HomeView: View {
     @State private var navigationPath   = NavigationPath()
     @State private var showScanner      = false
     @State private var showSamplePicker = false
+    @State private var showPhotoPicker  = false
     @State private var flowState: FlowState = .idle
     @State private var photoPickerItem: PhotosPickerItem?
     @State private var errorMessage: String?
@@ -24,16 +25,24 @@ struct HomeView: View {
     var body: some View {
         NavigationStack(path: $navigationPath) {
             ScrollView {
-                VStack(spacing: 28) {
+                VStack(spacing: 32) {
                     heroSection
                     recentLettersSection
                 }
-                .padding(.top, 24)
+                .padding(.top, 16)
                 .padding(.bottom, 32)
             }
-            .background(Color.airmailBackground.ignoresSafeArea())
+            // Keeps the mail from scrolling up behind the clock.
+            .padding(.top, 1)
+            .background {
+                LinearGradient(colors: [.homeSky, .airmailBackground],
+                               startPoint: .top, endPoint: .center)
+                    .ignoresSafeArea()
+            }
+            // Not shown here, but the next screen's back button uses the title.
             .navigationTitle("Sobre")
             .navigationBarTitleDisplayMode(.large)
+            .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: Letter.self) { letter in
                 LetterDetailView(letter: letter)
             }
@@ -70,6 +79,7 @@ struct HomeView: View {
                 handleScanResult(result)
             }
         }
+        .photosPicker(isPresented: $showPhotoPicker, selection: $photoPickerItem, matching: .images)
         .onChange(of: photoPickerItem) { _, item in
             guard let item else { return }
             Task { await handlePhotoPickerItem(item) }
@@ -90,13 +100,7 @@ struct HomeView: View {
     // MARK: – Sub-views
 
     private var heroSection: some View {
-        VStack(spacing: 14) {
-            Text("Know what it says.\nKnow what to do.")
-                .font(.airmailHeading(.title2))
-                .foregroundStyle(Color.airmailText)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 24)
-
+        VStack(spacing: 18) {
             LanguageChoiceButton()
 
             if VNDocumentCameraViewController.isScanningSupported {
@@ -106,99 +110,71 @@ struct HomeView: View {
                     Label("Scan a letter", systemImage: "doc.viewfinder")
                 }
                 .buttonStyle(.airmail)
-                .padding(.horizontal, 24)
                 .accessibilityHint("Opens the camera scanner to scan your letter")
             }
 
-            PhotosPicker(selection: $photoPickerItem,
-                         matching: .images,
-                         photoLibrary: .shared()) {
-                Label("Choose a photo", systemImage: "photo.on.rectangle")
-                    .font(.airmailBody(.body).weight(.semibold))
-                    .foregroundStyle(Color.airmailBlue)
-                    .frame(maxWidth: .infinity, minHeight: 56)
-                    .background(
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .fill(Color.airmailCard)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                    .strokeBorder(Color.airmailBorder, lineWidth: 1)
-                            )
-                    )
+            // Side by side, or stacked when the text is too large to fit.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 12) { secondaryButtons }
+                VStack(spacing: 12) { secondaryButtons }
             }
-            .padding(.horizontal, 24)
-            .accessibilityHint("Pick a photo of your letter from your photo library")
-
-            Button {
-                showSamplePicker = true
-            } label: {
-                Text("Try a sample letter")
-                    .font(.airmailBody(.subheadline))
-                    .foregroundStyle(Color.airmailMuted)
-            }
-            .accessibilityHint("See how Sobre works using a made-up letter")
         }
+        .padding(.horizontal, 20)
+    }
+
+    @ViewBuilder
+    private var secondaryButtons: some View {
+        secondaryButton("Choose a photo", systemImage: "photo") { showPhotoPicker = true }
+            .accessibilityHint("Pick a photo of your letter from your photo library")
+        secondaryButton("Try a sample", systemImage: "doc.text") { showSamplePicker = true }
+            .accessibilityHint("See how Sobre works using a made-up letter")
+    }
+
+    private func secondaryButton(_ title: String,
+                                 systemImage: String,
+                                 action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: systemImage)
+                .font(.airmailBody(.subheadline).weight(.semibold))
+                .foregroundStyle(Color.airmailBlue)
+                .lineLimit(1)
+                .padding(.horizontal, 8)
+                .frame(maxWidth: .infinity, minHeight: 50)
+                .background(
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .fill(Color.airmailCard)
+                        .strokeBorder(Color.airmailBorder, lineWidth: 1)
+                )
+        }
+        .buttonStyle(.plain)
     }
 
     @ViewBuilder
     private var recentLettersSection: some View {
         if !letters.isEmpty {
             VStack(alignment: .leading, spacing: 12) {
-                Text("Recent")
-                    .font(.airmailHeading(.headline))
+                Text("Your mail")
+                    .font(.airmailHeading(.title2))
                     .foregroundStyle(Color.airmailText)
-                    .padding(.horizontal, 20)
+                    .accessibilityAddTraits(.isHeader)
                 ForEach(letters) { letter in
-                    letterRow(letter).padding(.horizontal, 16)
+                    letterRow(letter)
                 }
             }
+            .padding(.horizontal, 20)
         }
     }
 
     private func letterRow(_ letter: Letter) -> some View {
         Button { navigationPath.append(letter) } label: {
-            HStack(spacing: 14) {
-                Group {
-                    if let data = letter.explanationJSON,
-                       let exp = try? LetterExplanation.decode(from: data) {
-                        Image(systemName: exp.letterType.systemImage)
-                    } else {
-                        Image(systemName: "envelope")
-                    }
-                }
-                .font(.title3)
-                .foregroundStyle(Color.airmailBlue)
-                .frame(width: 36, height: 36)
-                .background(Circle().fill(Color.airmailBlue.opacity(0.1)))
-
-                VStack(alignment: .leading, spacing: 2) {
-                    if let data = letter.explanationJSON,
-                       let exp = try? LetterExplanation.decode(from: data) {
-                        Text(exp.sender.isEmpty ? letter.displayTitle : exp.sender)
-                            .font(.airmailBody(.subheadline).weight(.semibold))
-                            .foregroundStyle(Color.airmailText)
-                        Text(exp.letterType.displayName)
-                            .font(.airmailBody(.caption))
-                            .foregroundStyle(Color.airmailMuted)
-                    } else {
-                        Text(letter.displayTitle)
-                            .font(.airmailBody(.subheadline).weight(.semibold))
-                            .foregroundStyle(Color.airmailText)
-                    }
-                    Text(letter.dateAdded.formatted(date: .abbreviated, time: .omitted))
-                        .font(.airmailBody(.caption2))
-                        .foregroundStyle(Color.airmailMuted)
-                }
-                Spacer()
-                Image(systemName: "chevron.right")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(Color.airmailMuted)
-            }
-            .padding(14)
-            .airmailCard()
+            MailCard(letter: letter)
         }
-        .accessibilityLabel(letter.displayTitle)
+        .buttonStyle(.plain)
         .contextMenu {
+            Button { withAnimation { letter.isDone.toggle() } } label: {
+                Label(letter.isDone ? "Not done yet" : "Mark as done",
+                      systemImage: letter.isDone ? "arrow.uturn.backward" : "checkmark")
+            }
             Button(role: .destructive) { delete(letter: letter) } label: {
                 Label("Delete", systemImage: "trash")
             }

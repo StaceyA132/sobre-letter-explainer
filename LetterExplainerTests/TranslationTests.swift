@@ -70,6 +70,21 @@ struct AppLanguageTests {
         #expect(AppLanguage(Locale.Language(identifier: identifier))?.id == expected)
     }
 
+    @Test("The welcome offers five languages, with the saved one always included", arguments: [
+        // A usual language keeps the usual order.
+        ("es", ["de", "en", "es", "fr", "it", "pt", "zh-Hans"], ["en", "es", "fr", "pt", "zh-Hans"]),
+        // Another language goes first.
+        ("de", ["de", "en", "es", "fr", "it", "pt", "zh-Hans"], ["de", "en", "es", "fr", "pt"]),
+        // Languages this phone doesn't have are left out, and others fill the gaps.
+        ("nl", ["de", "en", "es", "it", "ja", "ko"], ["en", "es", "de", "it", "ja"]),
+        ("en", ["en"], ["en"])
+    ])
+    func quickChoices(saved: String, available: [String], expected: [String]) {
+        let choices = AppLanguage.quickChoices(saved: AppLanguage(id: saved),
+                                               available: available.map { AppLanguage(id: $0) })
+        #expect(choices.map(\.id) == expected)
+    }
+
     @Test("Arabic reads from right to left and Spanish does not")
     func direction() {
         #expect(AppLanguage(id: "ar").isRightToLeft)

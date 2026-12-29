@@ -1,14 +1,13 @@
 // LetterExplainerApp.swift
 
 import SwiftUI
+import UIKit
 import SwiftData
 
 @main
 struct LetterExplainerApp: App {
 
-    // The welcome plays every time the app starts. Only the first time does it
-    // stop to show the language choice and the Continue button.
-    @AppStorage("hasSeenWelcome") private var hasSeenWelcome = false
+    // The welcome plays every time the app starts, until the person taps Start.
     @State private var showWelcome = true
 
     var sharedModelContainer: ModelContainer = {
@@ -21,11 +20,20 @@ struct LetterExplainerApp: App {
         }
     }()
 
+    init() {
+        // Use the serif font for the large title at the top of each screen.
+        let style = UIFontDescriptor.preferredFontDescriptor(withTextStyle: .largeTitle)
+        if let serif = style.withDesign(.serif)?.withSymbolicTraits(.traitBold) {
+            UINavigationBar.appearance().largeTitleTextAttributes = [
+                .font: UIFont(descriptor: serif, size: 0)
+            ]
+        }
+    }
+
     var body: some Scene {
         WindowGroup {
             if showWelcome {
-                WelcomeView(isFirstTime: !hasSeenWelcome) {
-                    hasSeenWelcome = true
+                WelcomeView {
                     withAnimation(.easeInOut(duration: 0.4)) { showWelcome = false }
                 }
             } else {

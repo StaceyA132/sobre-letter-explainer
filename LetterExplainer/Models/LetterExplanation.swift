@@ -78,7 +78,7 @@ struct LetterPhoneNumber: Codable, Equatable {
 
 @Generable
 struct LetterExplanation: Codable, Equatable {
-    @Guide(description: "The type of letter.")
+    @Guide(description: "The type of letter. bill: asks for a payment, even from a hospital or school. medical: health care, tests or appointments. government: a public agency, taxes or benefits. insurance: a policy, claim or coverage. school: a school or college. legal: a court, lawyer, contract or lease. other: only if nothing else fits.")
     var letterType: LetterType
 
     @Guide(description: "The name of the organisation or person who sent this letter, copied exactly as it appears.")
@@ -92,6 +92,27 @@ struct LetterExplanation: Codable, Equatable {
 
     @Guide(description: "A phone number the recipient can call, if the letter includes one. Leave empty if none is present.")
     var phoneNumber: LetterPhoneNumber?
+}
+
+// MARK: – Sender name
+
+extension LetterExplanation {
+    /// The sender in normal writing: "VALLEY GENERAL HOSPITAL" becomes
+    /// "Valley General Hospital". Short names such as "IRS" stay as they are.
+    var senderName: String {
+        guard sender == sender.uppercased() else { return sender }
+        let words = sender.split(separator: " ").map(String.init)
+        if words.count == 1 && sender.count <= 4 { return sender }
+
+        let small: Set = ["OF", "AND", "THE", "FOR", "IN"]
+        let initials: Set = ["IRS", "DMV", "USA", "US", "UK", "LLC", "PO", "NHS", "SSA", "USCIS"]
+        return words.enumerated().map { index, word in
+            if initials.contains(word) { return word }
+            if index > 0 && small.contains(word) { return word.lowercased() }
+            return word.capitalized
+        }
+        .joined(separator: " ")
+    }
 }
 
 // MARK: – Persistence helpers

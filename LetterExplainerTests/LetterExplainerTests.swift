@@ -21,6 +21,40 @@ struct LanguageDetectorTests {
             of: "Madame, nous avons le plaisir de vous informer de la sortie scolaire.")
         #expect(result.rawValue == "fr")
     }
+    @Test("Detects all three sample letters", arguments: [
+        ("sample_hospital_bill", "en"),
+        ("sample_benefits_renewal_es", "es"),
+        ("sample_school_notice_fr", "fr")
+    ])
+    func detectsSamples(filename: String, expected: String) async throws {
+        let text = try #require(await SampleLetterPickerView.loadText(filename: filename))
+        let result = await LanguageDetector.shared.dominantLanguage(of: text)
+        #expect(result.rawValue == expected)
+    }
+    @Test("Detects languages that don't put spaces between words", arguments: [
+        ("请在十二月十四日之前支付账单。", "zh-Hans"),
+        ("十二月十四日までにお支払いください。", "ja"),
+        // One English line must not outvote a Chinese letter.
+        ("""
+        尊敬的客户，您的账单已经准备好了。
+        请在十二月十四日之前支付全部余额。
+        如果您有任何问题，请致电我们的办公室。
+        如果您无法一次付清，可以申请分期付款计划。
+        逾期付款将收取额外的费用，请您按时付款。
+        感谢您选择我们的医院，祝您身体健康。
+        Please call our billing office if you have any questions about this.
+        """, "zh-Hans")
+    ])
+    func detectsUnspaced(text: String, expected: String) async {
+        let result = await LanguageDetector.shared.dominantLanguage(of: text)
+        #expect(result.rawValue == expected)
+    }
+    @Test("Judges sentences, not names and addresses") func sampleSkipsAddresses() {
+        let sentence = "Please pay the full balance before the end of this month."
+        let letter = "VALLEY GENERAL HOSPITAL\n1200 Meadow Drive, Springfield, IL 62701\n" + sentence
+        #expect(LanguageDetector.sample(from: letter) == sentence)
+        #expect(LanguageDetector.sample(from: "Jordan Rivera") == "Jordan Rivera")
+    }
     @Test("Hypotheses sorted by confidence") func sorted() async {
         let hypotheses = await LanguageDetector.shared.detect(text: "This is clearly English.")
         let confidences = hypotheses.map { $0.confidence }
