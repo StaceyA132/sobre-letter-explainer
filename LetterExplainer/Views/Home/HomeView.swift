@@ -13,8 +13,6 @@ struct HomeView: View {
     @Environment(\.modelContext) private var modelContext
     @Query(sort: [SortDescriptor(\Letter.dateAdded, order: .reverse)]) private var letters: [Letter]
 
-    @AppStorage("hasSeenWelcome") private var hasSeenWelcome = false
-
     @State private var navigationPath   = NavigationPath()
     @State private var showScanner      = false
     @State private var showSamplePicker = false
@@ -139,18 +137,6 @@ struct HomeView: View {
                     .foregroundStyle(Color.airmailMuted)
             }
             .accessibilityHint("See how Sobre works using a made-up letter")
-
-            // ── Debug-only: replay the welcome screen ─────────
-            #if DEBUG
-            Button {
-                hasSeenWelcome = false
-            } label: {
-                Text("Replay welcome")
-                    .font(.airmailBody(.caption2))
-                    .foregroundStyle(Color.airmailMuted.opacity(0.6))
-            }
-            .accessibilityHidden(true)
-            #endif
         }
     }
 

@@ -6,7 +6,9 @@ import SwiftData
 @main
 struct LetterExplainerApp: App {
 
-    @AppStorage("hasSeenWelcome") private var hasSeenWelcome = false
+    // The welcome shows once. Change the number in this key to show a new
+    // version of it one time to people who already have the app.
+    @AppStorage("hasSeenWelcome2") private var hasSeenWelcome = false
 
     var sharedModelContainer: ModelContainer = {
         let schema = Schema([Letter.self])
