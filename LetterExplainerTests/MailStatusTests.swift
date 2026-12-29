@@ -91,13 +91,36 @@ struct MailStatusTests {
         #expect(MailStatus.payBy(amount: "$808.00", in: letter) == nil)
     }
 
+    private func cleaned(_ action: LetterAction, letter: String? = nil) -> LetterAction {
+        let explanation = LetterExplanation(letterType: .bill, sender: "Test", summary: "",
+                                            actions: [action], phoneNumber: nil)
+        return LetterExplainerService.cleaned(explanation, letterText: letter ?? bill).actions[0]
+    }
+
+    @Test("Puts back the letter's own currency sign")
+    func currencySign() {
+        let fixed = cleaned(LetterAction(step: "Avoid the fee.", deadline: nil, amount: "€25.00",
+                                         quote: "to avoid a late fee of €25.00."))
+        #expect(fixed.quote == "to avoid a late fee of $25.00.")
+        #expect(fixed.amount == "$25.00")
+    }
+
+    @Test("Leaves the currency alone when the letter doesn't prove the change", arguments: [
+        // Two currencies: we can't know which one was meant.
+        ("The fee is $25.00 or £20.00.", "€25.00", "The fee is €25.00 or £20.00."),
+        // The amount isn't in the letter with any sign, or is only part of one.
+        ("The fee is $25.00.", "€30.00", "The fee is €30.00."),
+        ("The fee is $250.", "€25", "The fee is €25."),
+        // The letter has no currency sign at all.
+        ("The fee is 25.00.", "€25.00", "The fee is €25.00.")
+    ])
+    func currencyUnchanged(letter: String, amount: String, quote: String) {
+        let action = LetterAction(step: "Pay.", deadline: nil, amount: amount, quote: quote)
+        #expect(cleaned(action, letter: letter) == action)
+    }
+
     @Test("Repairs a step with no deadline or a miscopied quote, but never invents one")
     func repairsSteps() {
-        func cleaned(_ action: LetterAction) -> LetterAction {
-            let explanation = LetterExplanation(letterType: .bill, sender: "Test", summary: "",
-                                                actions: [action], phoneNumber: nil)
-            return LetterExplainerService.cleaned(explanation, letterText: bill).actions[0]
-        }
         let repaired = LetterAction(step: "Pay $808.00.", deadline: "December 14, 2024", amount: "$808.00",
                                     quote: "Please pay the balance of $808.00 by December 14, 2024")
 
