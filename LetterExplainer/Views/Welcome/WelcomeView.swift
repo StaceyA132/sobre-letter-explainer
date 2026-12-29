@@ -2,8 +2,8 @@
 // The animated welcome, shown the first time the app opens.
 //
 // What happens, in order:
-//   1. "Welcome" changes from language to language in the middle of the
-//      screen, slowly at first and then faster and faster.
+//   1. The greeting changes from language to language in the middle of the
+//      screen, faster and faster. It starts with Spanish, not English.
 //   2. The languages rush together into one big "Welcome".
 //   3. The word turns into an envelope. It opens and a letter with the name
 //      "Sobre" slides out.
@@ -53,8 +53,9 @@ private struct AnimatedWelcome: View {
     @State private var finaleShown = false
     @State private var skipped = false
 
+    // No English here: "Welcome" is saved for the big word at the end.
     private let greetings = [
-        "Welcome", "Bienvenidos", "Bienvenue", "Willkommen", "Benvenuti",
+        "Bienvenidos", "Bienvenue", "Willkommen", "Benvenuti",
         "Boas-vindas", "Welkom", "Velkommen", "Välkommen", "Witamy",
         "Добро пожаловать", "Ласкаво просимо", "Hoş geldiniz", "Chào mừng",
         "Selamat datang", "欢迎", "歡迎", "ようこそ", "환영합니다",
@@ -192,7 +193,7 @@ private struct ReducedMotionWelcome: View {
 
             VStack(spacing: 20) {
                 Spacer()
-                Text("Welcome · Bienvenidos · 欢迎 · أهلاً وسهلاً")
+                Text("Bienvenidos · 欢迎 · أهلاً وسهلاً · Welcome")
                     .font(.system(.headline, design: .serif))
                     .foregroundStyle(Color.welcomeInk.opacity(0.75))
                     .multilineTextAlignment(.center)
