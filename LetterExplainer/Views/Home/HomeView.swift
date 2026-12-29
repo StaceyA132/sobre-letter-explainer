@@ -25,20 +25,24 @@ struct HomeView: View {
     var body: some View {
         NavigationStack(path: $navigationPath) {
             ScrollView {
-                VStack(spacing: 28) {
+                VStack(spacing: 32) {
                     heroSection
                     recentLettersSection
                 }
-                .padding(.top, 8)
+                .padding(.top, 16)
                 .padding(.bottom, 32)
             }
+            // Keeps the mail from scrolling up behind the clock.
+            .padding(.top, 1)
             .background {
                 LinearGradient(colors: [.homeSky, .airmailBackground],
                                startPoint: .top, endPoint: .center)
                     .ignoresSafeArea()
             }
+            // Not shown here, but the next screen's back button uses the title.
             .navigationTitle("Sobre")
             .navigationBarTitleDisplayMode(.large)
+            .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: Letter.self) { letter in
                 LetterDetailView(letter: letter)
             }
@@ -96,14 +100,8 @@ struct HomeView: View {
     // MARK: – Sub-views
 
     private var heroSection: some View {
-        VStack(spacing: 12) {
-            Text("Know what it says.\nKnow what to do.")
-                .font(.airmailHeading(.title3))
-                .foregroundStyle(Color.airmailMuted)
-                .frame(maxWidth: .infinity, alignment: .leading)
-
+        VStack(spacing: 18) {
             LanguageChoiceButton()
-                .padding(.top, 12)
 
             if VNDocumentCameraViewController.isScanningSupported {
                 Button {
@@ -117,8 +115,8 @@ struct HomeView: View {
 
             // Side by side, or stacked when the text is too large to fit.
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: 10) { secondaryButtons }
-                VStack(spacing: 10) { secondaryButtons }
+                HStack(spacing: 12) { secondaryButtons }
+                VStack(spacing: 12) { secondaryButtons }
             }
         }
         .padding(.horizontal, 20)
