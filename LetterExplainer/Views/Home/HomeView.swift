@@ -17,6 +17,7 @@ struct HomeView: View {
     @State private var showScanner      = false
     @State private var showSamplePicker = false
     @State private var showPhotoPicker  = false
+    @State private var showClearAlert   = false
     @State private var flowState: FlowState = .idle
     @State private var photoPickerItem: PhotosPickerItem?
     @State private var errorMessage: String?
@@ -24,14 +25,17 @@ struct HomeView: View {
 
     var body: some View {
         NavigationStack(path: $navigationPath) {
-            ScrollView {
-                VStack(spacing: 32) {
-                    heroSection
-                    recentLettersSection
-                }
-                .padding(.top, 16)
-                .padding(.bottom, 32)
+            // A List, because sliding a card to delete it only works in a List.
+            List {
+                heroSection
+                    .homeRow(top: 16)
+                recentLettersSection
             }
+            .listStyle(.plain)
+            .listRowSpacing(12)
+            .environment(\.defaultMinListRowHeight, 0)
+            .scrollContentBackground(.hidden)
+            .contentMargins(.bottom, 32, for: .scrollContent)
             // Keeps the mail from scrolling up behind the clock.
             .padding(.top, 1)
             .background {
@@ -90,6 +94,12 @@ struct HomeView: View {
                 Task { await handleSampleText(sampleText) }
             }
         }
+        .alert("Clear all mail?", isPresented: $showClearAlert) {
+            Button("Cancel", role: .cancel) { }
+            Button("Delete all", role: .destructive) { delete(letters) }
+        } message: {
+            Text(ClearMailMessage.text(letterCount: letters.count))
+        }
         .overlay {
             if case .processing(let message) = flowState {
                 processingOverlay(message)
@@ -102,12 +112,15 @@ struct HomeView: View {
     private var heroSection: some View {
         VStack(spacing: 18) {
             LanguageChoiceButton()
+                // In a List, this keeps a tap on the button only.
+                .buttonStyle(.borderless)
 
             if VNDocumentCameraViewController.isScanningSupported {
                 Button {
                     showScanner = true
                 } label: {
                     Label("Scan a letter", systemImage: "doc.viewfinder")
+                        .labelStyle(HomeLabelStyle())
                 }
                 .buttonStyle(.airmail)
                 .accessibilityHint("Opens the camera scanner to scan your letter")
@@ -119,7 +132,6 @@ struct HomeView: View {
                 VStack(spacing: 12) { secondaryButtons }
             }
         }
-        .padding(.horizontal, 20)
     }
 
     @ViewBuilder
@@ -135,6 +147,7 @@ struct HomeView: View {
                                  action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Label(title, systemImage: systemImage)
+                .labelStyle(HomeLabelStyle())
                 .font(.airmailBody(.subheadline).weight(.semibold))
                 .foregroundStyle(Color.airmailBlue)
                 .lineLimit(1)
@@ -152,17 +165,33 @@ struct HomeView: View {
     @ViewBuilder
     private var recentLettersSection: some View {
         if !letters.isEmpty {
-            VStack(alignment: .leading, spacing: 12) {
-                Text("Your mail")
-                    .font(.airmailHeading(.title2))
-                    .foregroundStyle(Color.airmailText)
-                    .accessibilityAddTraits(.isHeader)
-                ForEach(letters) { letter in
-                    letterRow(letter)
-                }
+            Text("Your mail")
+                .font(.airmailHeading(.title2))
+                .foregroundStyle(Color.airmailText)
+                .accessibilityAddTraits(.isHeader)
+                .homeRow(top: 20)
+            ForEach(letters) { letter in
+                letterRow(letter)
+                    .homeRow()
             }
-            .padding(.horizontal, 20)
+            clearAllButton
+                .homeRow()
         }
+    }
+
+    private var clearAllButton: some View {
+        Button { showClearAlert = true } label: {
+            Label("Clear all mail", systemImage: "trash")
+                .labelStyle(HomeLabelStyle())
+                .font(.airmailBody(.subheadline).weight(.semibold))
+                .foregroundStyle(Color.airmailRed)
+                .padding(.horizontal, 16)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
+        .frame(maxWidth: .infinity)
+        .accessibilityHint("Asks first, then deletes every letter")
     }
 
     private func letterRow(_ letter: Letter) -> some View {
@@ -170,14 +199,23 @@ struct HomeView: View {
             MailCard(letter: letter)
         }
         .buttonStyle(.plain)
+        // Press and hold lifts just the card, not the whole row.
+        .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 12, style: .continuous))
         .contextMenu {
             Button { withAnimation { letter.isDone.toggle() } } label: {
                 Label(letter.isDone ? "Not done yet" : "Mark as done",
                       systemImage: letter.isDone ? "arrow.uturn.backward" : "checkmark")
             }
-            Button(role: .destructive) { delete(letter: letter) } label: {
+            Button(role: .destructive) { delete([letter]) } label: {
                 Label("Delete", systemImage: "trash")
             }
+        }
+        // Sliding only shows the button. The person still has to tap Delete.
+        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+            Button { delete([letter]) } label: {
+                Label("Delete", systemImage: "trash")
+            }
+            .tint(Color.airmailRed)
         }
     }
 
@@ -288,7 +326,18 @@ struct HomeView: View {
         }
     }
 
-    private func delete(letter: Letter) { modelContext.delete(letter) }
+    private func delete(_ lettersToDelete: [Letter]) {
+        withAnimation {
+            for letter in lettersToDelete { modelContext.delete(letter) }
+            do {
+                try modelContext.save()
+            } catch {
+                // Saving failed, so bring the letters back.
+                modelContext.rollback()
+                show(error: "Could not delete: \(error.localizedDescription)")
+            }
+        }
+    }
 
     private func show(error message: String) {
         withAnimation { errorMessage = message }
@@ -300,6 +349,25 @@ struct HomeView: View {
 }
 
 // MARK: – Supporting types
+
+/// A List makes label icons bigger, so this keeps them their normal size.
+private struct HomeLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 8) {
+            configuration.icon.imageScale(.medium)
+            configuration.title
+        }
+    }
+}
+
+private extension View {
+    /// Removes the usual List look, so a row is only what we draw.
+    func homeRow(top: CGFloat = 0) -> some View {
+        listRowInsets(EdgeInsets(top: top, leading: 20, bottom: 0, trailing: 20))
+            .listRowSeparator(.hidden)
+            .listRowBackground(Color.clear)
+    }
+}
 
 private enum FlowState: Equatable {
     case idle
