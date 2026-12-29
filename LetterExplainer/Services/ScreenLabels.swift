@@ -12,6 +12,9 @@ enum ScreenLabel: String, CaseIterable {
     case seeInLetter  = "See it in the letter"
     case notConfirmed = "I couldn't confirm this. Please look at the letter."
     case notFound     = "I couldn't find these numbers in the letter:"
+    case addToCalendar   = "Add to calendar"
+    case addedToCalendar = "Added to your calendar"
+    case addAgain        = "Add it again"
     case disclaimer   = "Sobre can make mistakes. It is not legal, medical or financial advice."
 }
 

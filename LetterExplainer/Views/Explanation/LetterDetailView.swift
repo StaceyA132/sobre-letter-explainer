@@ -44,6 +44,9 @@ struct LetterDetailView: View {
     // For the "See it in the letter" sheet
     @State private var highlightedQuote: HighlightedQuote?
 
+    // For Apple's "New Event" screen
+    @State private var isAddingToCalendar = false
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
@@ -195,12 +198,14 @@ struct LetterDetailView: View {
            let deadline = exp.actions[index].deadline {
             doThisByCard(deadline: deadline,
                          step: shownStep(index, exp),
-                         quote: exp.actions[index].quote)
+                         quote: exp.actions[index].quote,
+                         event: DueDateEvent(explanation: exp, pages: letter.pages))
         }
     }
 
     @ViewBuilder
-    private func doThisByCard(deadline: String, step: String, quote: String) -> some View {
+    private func doThisByCard(deadline: String, step: String, quote: String,
+                              event: DueDateEvent?) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             // Thin airmail stripe: red | white | blue
             HStack(spacing: 0) {
@@ -211,20 +216,28 @@ struct LetterDetailView: View {
             .frame(height: 5)
             .clipShape(.rect(topLeadingRadius: 16, topTrailingRadius: 16))
 
-            VStack(alignment: .leading, spacing: 8) {
-                Label(shownLabels[.doThisBy], systemImage: "calendar.badge.exclamationmark")
-                    .font(.airmailBody(.subheadline).weight(.semibold))
-                    .foregroundStyle(Color.airmailRed)
+            VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Label(shownLabels[.doThisBy], systemImage: "calendar.badge.exclamationmark")
+                        .font(.airmailBody(.subheadline).weight(.semibold))
+                        .foregroundStyle(Color.airmailRed)
 
-                Text(deadline)
-                    .font(.airmailHeading(.title3))
-                    .foregroundStyle(Color.airmailText)
+                    Text(deadline)
+                        .font(.airmailHeading(.title3))
+                        .foregroundStyle(Color.airmailText)
 
-                confirmedBadge(quote: quote)
+                    confirmedBadge(quote: quote)
 
-                Text(step)
-                    .font(.airmailBody(.subheadline))
-                    .foregroundStyle(Color.airmailMuted)
+                    Text(step)
+                        .font(.airmailBody(.subheadline))
+                        .foregroundStyle(Color.airmailMuted)
+                }
+                // VoiceOver reads the facts together. The calendar button stays separate.
+                .accessibilityElement(children: .combine)
+
+                if let event {
+                    calendarButton(event)
+                }
             }
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -235,7 +248,38 @@ struct LetterDetailView: View {
             RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .strokeBorder(Color.airmailBorder, lineWidth: 1)
         )
-        .accessibilityElement(children: .combine)
+    }
+
+    /// "Add to calendar", or a quiet note once the date has been added.
+    @ViewBuilder
+    private func calendarButton(_ event: DueDateEvent) -> some View {
+        Group {
+            if letter.isInCalendar {
+                VStack(alignment: .leading, spacing: 0) {
+                    Label(shownLabels[.addedToCalendar], systemImage: "checkmark")
+                        .foregroundStyle(Color.airmailGreen)
+                    // They may have deleted the event, so let them add it again.
+                    Button(shownLabels[.addAgain]) { isAddingToCalendar = true }
+                        .foregroundStyle(Color.airmailBlue)
+                        .frame(minHeight: 44)
+                }
+                .font(.airmailBody(.subheadline).weight(.semibold))
+            } else {
+                Button {
+                    isAddingToCalendar = true
+                } label: {
+                    Label(shownLabels[.addToCalendar], systemImage: "calendar.badge.plus")
+                }
+                .buttonStyle(.airmail)
+            }
+        }
+        .sheet(isPresented: $isAddingToCalendar) {
+            CalendarEventEditor(event: event) { saved in
+                if saved { letter.isInCalendar = true }
+                isAddingToCalendar = false
+            }
+            .ignoresSafeArea()
+        }
     }
 
     // ─────────────────────────────────────────────────────────────

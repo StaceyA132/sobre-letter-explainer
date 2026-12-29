@@ -16,6 +16,9 @@ final class Letter {
     /// True once the person says they have handled this letter.
     var isDone: Bool = false
 
+    /// True once the person has saved the due date to their calendar.
+    var isInCalendar: Bool = false
+
     var displayTitle: String {
         "Letter – \(dateAdded.formatted(date: .abbreviated, time: .omitted))"
     }

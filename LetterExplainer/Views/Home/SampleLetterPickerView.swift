@@ -92,6 +92,8 @@ struct SampleLetterPickerView: View {
     }
 
     private func loadSampleText(filename: String) -> String? {
-        Self.loadText(filename: filename)
+        guard let text = Self.loadText(filename: filename) else { return nil }
+        // Give the bill an upcoming due date, so "Add to calendar" can be tried.
+        return filename == "sample_hospital_bill" ? SampleDates.movedForward(text) : text
     }
 }
