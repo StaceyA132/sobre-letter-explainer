@@ -50,6 +50,68 @@ struct MailStatusTests {
         #expect(MailStatus.dueDate(inQuote: "Your visit was on October 3, 2026.") == nil)
     }
 
+    // The wording of the sample hospital bill.
+    private let bill = """
+        BALANCE DUE FROM PATIENT:             $808.00
+
+        Please pay the balance of $808.00 by December 14, 2024
+        to avoid a late fee of $25.00.
+        """
+
+    @Test("Finds the due date next to the amount, in the letter's own words")
+    func payByDate() throws {
+        let found = try #require(MailStatus.payBy(amount: "$808.00", in: bill))
+        #expect(found.deadline == "December 14, 2024")
+        #expect(found.quote == "Please pay the balance of $808.00 by December 14, 2024")
+        #expect(FactChecker.checkQuote(found.quote, in: bill) == .confirmed)
+        #expect(FactChecker.checkValueInQuote(found.deadline, quote: found.quote) == .confirmed)
+        #expect(FactChecker.checkValueInQuote("$808.00", quote: found.quote) == .confirmed)
+    }
+
+    @Test("Allows a line break between the amount and the date")
+    func payByAcrossLines() throws {
+        let letter = "Please pay $808.00\nby December\n14, 2024."
+        let found = try #require(MailStatus.payBy(amount: "$808.00", in: letter))
+        #expect(found.deadline == "December 14, 2024")
+        #expect(FactChecker.checkQuote(found.quote, in: letter) == .confirmed)
+    }
+
+    @Test("Finds nothing for part of an amount, or one with no date",
+          arguments: ["$80", "$808", "$25.00", "$999.00", ""])
+    func payByWrongAmount(amount: String) {
+        #expect(MailStatus.payBy(amount: amount, in: bill) == nil)
+    }
+
+    @Test("Finds nothing without a date, or when the date belongs to another amount", arguments: [
+        "Please pay the balance of $808.00 soon.",
+        "You paid $808.00. The rest is due December 14, 2024.",
+        "You paid $808.00 and still owe $30 by December 14, 2024."
+    ])
+    func payByNoDate(letter: String) {
+        #expect(MailStatus.payBy(amount: "$808.00", in: letter) == nil)
+    }
+
+    @Test("Repairs a step with no deadline or a miscopied quote, but never invents one")
+    func repairsSteps() {
+        func cleaned(_ action: LetterAction) -> LetterAction {
+            let explanation = LetterExplanation(letterType: .bill, sender: "Test", summary: "",
+                                                actions: [action], phoneNumber: nil)
+            return LetterExplainerService.cleaned(explanation, letterText: bill).actions[0]
+        }
+        let repaired = LetterAction(step: "Pay $808.00.", deadline: "December 14, 2024", amount: "$808.00",
+                                    quote: "Please pay the balance of $808.00 by December 14, 2024")
+
+        // No deadline or amount: the amount comes from the step.
+        #expect(cleaned(LetterAction(step: "Pay $808.00.", deadline: "", amount: nil,
+                                     quote: "BALANCE DUE FROM PATIENT: $808.00")) == repaired)
+        // The AI wrote the wrong currency in the quote.
+        #expect(cleaned(LetterAction(step: "Pay $808.00.", deadline: "December 14, 2024", amount: "$808.00",
+                                     quote: "Please pay the balance of €808.00 by December 14, 2024")) == repaired)
+        // An amount that isn't in the letter changes nothing.
+        let invented = LetterAction(step: "Pay $900.00.", deadline: nil, amount: "$900.00", quote: "Pay now.")
+        #expect(cleaned(invented) == invented)
+    }
+
     @Test("Turns capital letters into a normal name", arguments: [
         ("VALLEY GENERAL HOSPITAL", "Valley General Hospital"),
         ("DEPARTMENT OF HEALTH", "Department of Health"),

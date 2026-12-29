@@ -82,15 +82,43 @@ extension MailStatus {
         return nil
     }
 
+    /// Matches "by December 14, 2024" or "due date: Dec 14, 2024". Group 1 is the date.
+    private static let payByPattern: String = {
+        let month = "(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*"
+        return "\\b(?:by|due(?:\\s+date|\\s+on|\\s+by)?:?)\\s+(\(month)\\s+\\d{1,2},\\s+\\d{4})\\b"
+    }()
+
     /// Finds the date in a sentence like "Please pay $808.00 by December 14, 2024".
     /// Used when the AI quoted the right sentence but left the deadline empty.
     static func dueDate(inQuote quote: String) -> String? {
-        let month = "(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*"
-        let pattern = "\\b(?:by|due(?: date| on| by)?:?)\\s+(\(month)\\s+\\d{1,2},\\s+\\d{4})\\b"
-        guard let regex = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive),
+        guard let regex = try? NSRegularExpression(pattern: payByPattern, options: .caseInsensitive),
               let match = regex.firstMatch(in: quote, range: NSRange(quote.startIndex..., in: quote)),
               let range = Range(match.range(at: 1), in: quote) else { return nil }
         return String(quote[range])
+    }
+
+    /// Finds the date an amount must be paid by, in the letter itself.
+    ///
+    /// The date must come soon after the amount, in the same sentence, with no
+    /// other amount in between. The quote is copied straight from the letter,
+    /// so the fact checker can confirm it.
+    static func payBy(amount: String, in letterText: String) -> (deadline: String, quote: String)? {
+        let amount = amount.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard amount.contains(where: \.isNumber) else { return nil }
+
+        // The amount must stand alone: "$85" is not part of "$850" or "$85.50".
+        let wholeAmount = "(?<![\\p{L}\\d.,])" + NSRegularExpression.escapedPattern(for: amount)
+            + "(?!\\d|[.,]\\d)"
+        let pattern = wholeAmount + "[^.$€£]{0,60}?" + payByPattern
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive),
+              let match = regex.firstMatch(in: letterText,
+                                           range: NSRange(letterText.startIndex..., in: letterText)),
+              let whole = Range(match.range, in: letterText),
+              let date = Range(match.range(at: 1), in: letterText) else { return nil }
+
+        let lineStart = letterText.lineRange(for: whole.lowerBound..<whole.lowerBound).lowerBound
+        let deadline = letterText[date].split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        return (deadline, String(letterText[lineStart..<whole.upperBound]))
     }
 
     private static func formatter(_ format: String, calendar: Calendar) -> DateFormatter {
