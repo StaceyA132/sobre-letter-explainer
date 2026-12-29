@@ -7,11 +7,10 @@
 //   2. The languages rush together into one big "Welcome".
 //   3. The word turns into an envelope. It opens and a letter with the name
 //      "Sobre" slides out.
-//   4. The privacy sentence, the language choice and the Continue button
-//      fade in. This is only for the first time. After that, the app goes
-//      to Home by itself.
+//   4. The envelope moves up, and the language choice, the Start button and
+//      the privacy sentence fade in. Start goes to Home.
 //
-// A tap jumps to the end, or to Home if it isn't the first time.
+// A tap during the animation jumps to the end.
 // If Reduce Motion is on, everything simply fades in.
 // VoiceOver reads the name and tagline, not every greeting.
 
@@ -20,19 +19,16 @@ import UIKit
 
 struct WelcomeView: View {
 
-    /// True until the person has tapped Continue once.
-    var isFirstTime: Bool
-
-    /// Called when it's time to show Home.
+    /// Called when the person taps Start.
     var onFinish: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         if reduceMotion {
-            ReducedMotionWelcome(isFirstTime: isFirstTime, onFinish: onFinish)
+            ReducedMotionWelcome(onFinish: onFinish)
         } else {
-            AnimatedWelcome(isFirstTime: isFirstTime, onFinish: onFinish)
+            AnimatedWelcome(onFinish: onFinish)
         }
     }
 }
@@ -43,7 +39,6 @@ struct WelcomeView: View {
 
 private struct AnimatedWelcome: View {
 
-    var isFirstTime: Bool
     var onFinish: () -> Void
 
     private enum Phase {
@@ -69,40 +64,49 @@ private struct AnimatedWelcome: View {
     ]
 
     var body: some View {
-        ZStack {
-            Color.welcomeSky.ignoresSafeArea()
-
-            if phase == .greetings {
-                greeting
-            }
-
-            // The big word shrinks away while the envelope grows in its place.
-            if phase != .greetings {
-                Text("Welcome")
-                    .font(.system(size: 54, weight: .bold, design: .serif))
-                    .foregroundStyle(Color.welcomeInk)
-                    .scaleEffect(envelopeShown ? 0.3 : (bigWordArrived ? 1 : 0.4))
-                    .blur(radius: bigWordArrived ? 0 : 8)
-                    .opacity(bigWordArrived && !envelopeShown ? 1 : 0)
-                    .accessibilityHidden(true)
-            }
-
-            EnvelopeView(flapOpen: flapOpen, letterOut: letterOut)
-                .scaleEffect(envelopeShown ? 1 : 0.3)
-                .opacity(envelopeShown ? 1 : 0)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Welcome to Sobre. Know what it says. Know what to do.")
-
-            VStack {
-                Spacer()
-                WelcomeFooter(onFinish: onFinish)
-            }
-            .opacity(finaleShown ? 1 : 0)
-            .allowsHitTesting(finaleShown)
+        VStack(spacing: 0) {
+            stage
+            WelcomeFooter(isShown: finaleShown, onFinish: onFinish)
         }
+        .background(Color.welcomeSky.ignoresSafeArea())
         .contentShape(Rectangle())
         .onTapGesture { skipToEnd() }
         .task { await play() }
+    }
+
+    /// Where the words and the envelope appear. It fills the screen at first.
+    /// When the footer comes in, it gets smaller and the envelope moves up.
+    private var stage: some View {
+        GeometryReader { space in
+            let envelopeScale = min(1, space.size.height / (EnvelopeView.openHeight + 24))
+
+            ZStack {
+                if phase == .greetings {
+                    greeting
+                }
+
+                // The big word shrinks away while the envelope grows in its place.
+                if phase != .greetings {
+                    Text("Welcome")
+                        .font(.system(size: 54, weight: .bold, design: .serif))
+                        .foregroundStyle(Color.welcomeInk)
+                        .scaleEffect(envelopeShown ? 0.3 : (bigWordArrived ? 1 : 0.4))
+                        .blur(radius: bigWordArrived ? 0 : 8)
+                        .opacity(bigWordArrived && !envelopeShown ? 1 : 0)
+                        .accessibilityHidden(true)
+                }
+
+                EnvelopeView(flapOpen: flapOpen, letterOut: letterOut)
+                    // The letter sticks out at the top, so move down to look centered.
+                    .offset(y: finaleShown ? EnvelopeView.openOffset : 0)
+                    .scaleEffect(envelopeShown ? envelopeScale : 0.3)
+                    .opacity(envelopeShown ? 1 : 0)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("Welcome to Sobre. Know what it says. Know what to do.")
+            }
+            .frame(width: space.size.width, height: space.size.height)
+        }
+        .frame(minHeight: 130)
     }
 
     /// One greeting at a time. Changing the id makes SwiftUI slide the old word
@@ -123,8 +127,7 @@ private struct AnimatedWelcome: View {
 
     // MARK: – The animation, step by step
 
-    /// How long each greeting stays: 0.35 s at first, then faster and faster
-    /// until it reaches 0.07 s.
+    /// How long each greeting stays: 0.4 s for the first, 0.1 s for the rest.
     private func holdTime(for index: Int) -> Double {
         max(0.40 * pow(0.10, Double(index)), 0.10)
     }
@@ -155,14 +158,8 @@ private struct AnimatedWelcome: View {
         withAnimation(.spring(response: 0.6, dampingFraction: 0.75)) { letterOut = true }
         guard await wait(0.7) else { return }
 
-        // 4. The privacy sentence and the button, or straight on to Home.
-        guard isFirstTime else {
-            guard await wait(0.6) else { return }
-            skipped = true  // A late tap must not finish a second time.
-            onFinish()
-            return
-        }
-        withAnimation(.easeIn(duration: 0.4)) { finaleShown = true }
+        // 4. The envelope moves up and the footer fades in.
+        withAnimation(.easeInOut(duration: 0.5)) { finaleShown = true }
     }
 
     /// Waits, then says whether to carry on. False if the user tapped to skip
@@ -179,10 +176,6 @@ private struct AnimatedWelcome: View {
     private func skipToEnd() {
         guard !finaleShown, !skipped else { return }
         skipped = true
-        guard isFirstTime else {
-            onFinish()
-            return
-        }
         withAnimation(.easeOut(duration: 0.3)) {
             phase = .envelope
             bigWordArrived = true
@@ -200,20 +193,15 @@ private struct AnimatedWelcome: View {
 
 private struct ReducedMotionWelcome: View {
 
-    var isFirstTime: Bool
     var onFinish: () -> Void
     @State private var visible = false
 
     var body: some View {
-        ZStack {
-            Color.welcomeSky.ignoresSafeArea()
-
+        VStack(spacing: 0) {
             VStack(spacing: 20) {
-                Spacer()
                 Text("Bienvenidos · 欢迎 · أهلاً وسهلاً · Welcome")
                     .font(.system(.headline, design: .serif))
                     .foregroundStyle(Color.welcomeInk.opacity(0.75))
-                    .multilineTextAlignment(.center)
                     .accessibilityHidden(true)
                 Text("Sobre")
                     .font(.system(.largeTitle, design: .serif).weight(.bold))
@@ -222,19 +210,16 @@ private struct ReducedMotionWelcome: View {
                 Text("Know what it says.\nKnow what to do.")
                     .font(.system(.subheadline))
                     .foregroundStyle(Color.welcomeInk.opacity(0.75))
-                    .multilineTextAlignment(.center)
-                Spacer()
-                if isFirstTime {
-                    WelcomeFooter(onFinish: onFinish)
-                }
             }
-            .opacity(visible ? 1 : 0)
+            .multilineTextAlignment(.center)
+            .minimumScaleFactor(0.5)
+            .padding(.horizontal, 24)
+            .frame(maxWidth: .infinity, minHeight: 130, maxHeight: .infinity)
+
+            WelcomeFooter(isShown: true, onFinish: onFinish)
         }
-        .task {
-            guard !isFirstTime else { return }
-            try? await Task.sleep(for: .seconds(2))
-            if !Task.isCancelled { onFinish() }
-        }
+        .opacity(visible ? 1 : 0)
+        .background(Color.welcomeSky.ignoresSafeArea())
         .onAppear {
             withAnimation(.easeIn(duration: 0.6)) { visible = true }
         }
@@ -242,25 +227,45 @@ private struct ReducedMotionWelcome: View {
 }
 
 // ─────────────────────────────────────────────
-// MARK: – Privacy sentence and button
+// MARK: – Language choice and Start button
 // ─────────────────────────────────────────────
 
 private struct WelcomeFooter: View {
 
+    /// While false, the footer is invisible and takes up no space.
+    var isShown: Bool
     var onFinish: () -> Void
 
+    @State private var contentHeight: CGFloat = 0
+
     var body: some View {
-        VStack(spacing: 16) {
-            Text("Your letters stay on this phone.")
-                .font(.airmailBody(.subheadline))
-                .foregroundStyle(Color.welcomeInk.opacity(0.75))
-                .multilineTextAlignment(.center)
-            LanguageChoiceButton()
-            Button("Continue", action: onFinish)
-                .buttonStyle(.airmail)
+        // Exactly as tall as its content. It only scrolls if that doesn't fit,
+        // for example with very large text on a small iPhone.
+        ScrollView {
+            VStack(spacing: 16) {
+                Text("What language should I explain in?")
+                    .font(.airmailHeading(.title3))
+                    .foregroundStyle(Color.welcomeInk)
+                    .multilineTextAlignment(.center)
+                    .accessibilityAddTraits(.isHeader)
+                LanguageGrid()
+                Button("Start", action: onFinish)
+                    .buttonStyle(.airmail)
+                Text("Your letters stay on this phone.")
+                    .font(.airmailBody(.footnote))
+                    .foregroundStyle(Color.welcomeInk.opacity(0.75))
+                    .multilineTextAlignment(.center)
+            }
+            .padding(.horizontal, 24)
+            .padding(.vertical, 12)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
         }
-        .padding(.horizontal, 32)
-        .padding(.bottom, 32)
+        .scrollBounceBehavior(.basedOnSize)
+        .frame(maxHeight: isShown ? contentHeight : 0)
+        .layoutPriority(1)
+        .opacity(isShown ? 1 : 0)
+        .allowsHitTesting(isShown)
+        .accessibilityHidden(!isShown)
     }
 }
 
@@ -274,6 +279,10 @@ private struct EnvelopeView: View {
 
     var flapOpen: Bool
     var letterOut: Bool
+
+    /// The height with the letter out, and how far that is from being centered.
+    static let openHeight: CGFloat = 275
+    static let openOffset: CGFloat = 57
 
     private let width: CGFloat = 260
     private let height: CGFloat = 160
@@ -347,5 +356,5 @@ private extension Color {
 }
 
 #Preview {
-    WelcomeView(isFirstTime: true, onFinish: {})
+    WelcomeView(onFinish: {})
 }

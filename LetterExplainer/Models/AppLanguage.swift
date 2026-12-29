@@ -32,6 +32,15 @@ struct AppLanguage: Identifiable, Hashable {
         }
     }
 
+    /// The five languages offered on the welcome screen, out of the ones this
+    /// phone can use. The saved language comes first if it isn't a usual one.
+    static func quickChoices(saved: AppLanguage, available: [AppLanguage]) -> [AppLanguage] {
+        let usual = ["en", "es", "fr", "pt", "zh-Hans"].map { AppLanguage(id: $0) }
+        let wanted = (usual.contains(saved) ? usual : [saved] + usual).filter(available.contains)
+        let others = available.filter { !wanted.contains($0) }
+        return Array((wanted + others).prefix(5))
+    }
+
     var isEnglish: Bool { id == "en" }
 
     var localeLanguage: Locale.Language { Locale.Language(identifier: id) }
