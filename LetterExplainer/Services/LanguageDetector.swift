@@ -47,10 +47,9 @@ actor LanguageDetector {
     func detect(text: String, maxHypotheses: Int = 5) -> [LanguageHypothesis] {
         let recognizer = NLLanguageRecognizer()
 
-        // We feed the first ~500 characters – enough for a confident guess
-        // while keeping memory and time low.
-        let sample = String(text.prefix(500))
-        recognizer.processString(sample)
+        // Names, addresses and codes can look like any language, so we feed the
+        // letter's sentences. 2,000 characters is plenty for a confident guess.
+        recognizer.processString(Self.sample(from: text))
 
         // dominantLanguage gives us one answer; hypotheses gives us ranked list.
         let hypotheses = recognizer.languageHypotheses(withMaximum: maxHypotheses)
@@ -59,6 +58,30 @@ actor LanguageDetector {
         return hypotheses
             .map { LanguageHypothesis(code: $0.key, confidence: $0.value) }
             .sorted { $0.confidence > $1.confidence }
+    }
+
+    private static let maxSampleLength = 2_000
+
+    /// The part of a letter to judge the language by.
+    ///
+    /// Keeps lines that read like sentences: at least 5 words made only of
+    /// letters. If that leaves almost nothing, uses the start of the full text.
+    ///
+    /// Chinese, Japanese and Thai don't put spaces between words, so we can't
+    /// count their words. A line with 5 of those characters in a row is kept.
+    static func sample(from text: String) -> String {
+        let word = /[\p{L}\p{M}]+(?:['’\-][\p{L}\p{M}]+)*[.,;:!?…]*/
+        let noSpaces = /[\p{Han}\p{Hiragana}\p{Katakana}\p{Thai}]{5}/
+
+        let sentences = text.components(separatedBy: .newlines).filter { line in
+            let words = line.split(whereSeparator: \.isWhitespace)
+            return words.count(where: { $0.wholeMatch(of: word) != nil }) >= 5
+                || line.contains(noSpaces)
+        }
+        .joined(separator: "\n")
+
+        let hasEnough = sentences.count(where: \.isLetter) >= 40
+        return String((hasEnough ? sentences : text).prefix(maxSampleLength))
     }
 
     /// Return only the languages that Vision's text recogniser supports,
