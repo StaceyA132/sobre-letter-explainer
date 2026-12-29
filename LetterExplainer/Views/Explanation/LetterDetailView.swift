@@ -57,6 +57,7 @@ struct LetterDetailView: View {
                        let phoneResult = result.phone {
                         phoneCard(phone, result: phoneResult)
                     }
+                    doneButton
                 } else if let error = decodeError {
                     ContentUnavailableView(
                         "Could not load explanation",
@@ -99,7 +100,7 @@ struct LetterDetailView: View {
                     .foregroundStyle(Color.airmailBlue)
                     .kerning(1.2)
             }
-            Text(exp.sender)
+            Text(exp.senderName)
                 .font(.airmailHeading(.title2))
                 .foregroundStyle(Color.airmailText)
         }
@@ -328,6 +329,34 @@ struct LetterDetailView: View {
             }
         }
         .accessibilityElement(children: .contain)
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // MARK: – Done button
+    // ─────────────────────────────────────────────────────────────
+
+    @ViewBuilder
+    private var doneButton: some View {
+        if letter.isDone {
+            HStack {
+                DoneStamp()
+                Spacer()
+                Button("Not done yet") {
+                    withAnimation { letter.isDone = false }
+                }
+                .font(.airmailBody(.subheadline).weight(.semibold))
+                .foregroundStyle(Color.airmailBlue)
+                .frame(minHeight: 44)
+            }
+            .transition(.scale(scale: 1.4).combined(with: .opacity))
+        } else {
+            Button {
+                withAnimation(.spring(response: 0.35, dampingFraction: 0.6)) { letter.isDone = true }
+            } label: {
+                Label("I've handled this", systemImage: "checkmark")
+            }
+            .buttonStyle(.airmail)
+        }
     }
 
     // ─────────────────────────────────────────────────────────────

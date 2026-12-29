@@ -187,7 +187,7 @@ actor LetterExplainerService {
         var result = explanation
         result.actions = explanation.actions.map { action in
             var action = action
-            action.deadline = orNil(action.deadline)
+            action.deadline = orNil(action.deadline) ?? MailStatus.dueDate(inQuote: action.quote)
             action.amount = orNil(action.amount)
             return action
         }

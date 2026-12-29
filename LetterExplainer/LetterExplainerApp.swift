@@ -1,6 +1,7 @@
 // LetterExplainerApp.swift
 
 import SwiftUI
+import UIKit
 import SwiftData
 
 @main
@@ -20,6 +21,16 @@ struct LetterExplainerApp: App {
             fatalError("Could not create ModelContainer: \(error)")
         }
     }()
+
+    init() {
+        // Use the serif font for the large title at the top of each screen.
+        let style = UIFontDescriptor.preferredFontDescriptor(withTextStyle: .largeTitle)
+        if let serif = style.withDesign(.serif)?.withSymbolicTraits(.traitBold) {
+            UINavigationBar.appearance().largeTitleTextAttributes = [
+                .font: UIFont(descriptor: serif, size: 0)
+            ]
+        }
+    }
 
     var body: some Scene {
         WindowGroup {

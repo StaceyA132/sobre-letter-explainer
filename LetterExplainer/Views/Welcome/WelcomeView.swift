@@ -11,7 +11,8 @@
 //      fade in. This is only for the first time. After that, the app goes
 //      to Home by itself.
 //
-// A tap jumps to the end, or to Home if it isn't the first time. If Reduce Motion is on, everything simply fades in.
+// A tap jumps to the end, or to Home if it isn't the first time.
+// If Reduce Motion is on, everything simply fades in.
 // VoiceOver reads the name and tagline, not every greeting.
 
 import SwiftUI
@@ -321,35 +322,13 @@ private struct EnvelopeView: View {
     private var front: some View {
         RoundedRectangle(cornerRadius: 8, style: .continuous)
             .fill(Color.envelopeFront)
-            .overlay(alignment: .bottom) { stripe }
+            .overlay(alignment: .bottom) { AirmailStripe() }
             .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
                     .strokeBorder(Color.envelopeEdge, lineWidth: 1.5)
             )
             .shadow(color: .black.opacity(0.12), radius: 10, y: 4)
-    }
-
-    /// The thin red, white and blue airmail stripe.
-    private var stripe: some View {
-        HStack(spacing: 0) {
-            ForEach(0..<12, id: \.self) { index in
-                [Color.airmailRed, Color.white, Color.airmailBlue, Color.white][index % 4]
-            }
-        }
-        .frame(height: 7)
-    }
-}
-
-/// A triangle that points down.
-private struct FlapShape: Shape {
-    func path(in rect: CGRect) -> Path {
-        var path = Path()
-        path.move(to: CGPoint(x: rect.minX, y: rect.minY))
-        path.addLine(to: CGPoint(x: rect.midX, y: rect.maxY))
-        path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
-        path.closeSubpath()
-        return path
     }
 }
 
@@ -365,20 +344,6 @@ private extension Color {
     /// The same ink for every greeting, so the fast part never flashes colors.
     static let welcomeInk = adaptive(light: UIColor(red: 0.086, green: 0.149, blue: 0.247, alpha: 1),
                                      dark: UIColor(red: 0.86, green: 0.91, blue: 0.96, alpha: 1))
-
-    // Paper stays light in dark mode too, like the app icon.
-    static let letterPaper = Color(red: 0.99, green: 0.99, blue: 1.00)
-    static let letterInk = Color(red: 0.086, green: 0.149, blue: 0.247)
-    static let envelopeFront = adaptive(light: UIColor(red: 0.95, green: 0.97, blue: 0.98, alpha: 1),
-                                        dark: UIColor(red: 0.80, green: 0.85, blue: 0.90, alpha: 1))
-    static let envelopeFlap = adaptive(light: UIColor(red: 0.79, green: 0.86, blue: 0.94, alpha: 1),
-                                       dark: UIColor(red: 0.43, green: 0.54, blue: 0.66, alpha: 1))
-    static let envelopeEdge = adaptive(light: UIColor(red: 0.73, green: 0.81, blue: 0.90, alpha: 1),
-                                       dark: UIColor(red: 0.56, green: 0.66, blue: 0.76, alpha: 1))
-
-    static func adaptive(light: UIColor, dark: UIColor) -> Color {
-        Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? dark : light })
-    }
 }
 
 #Preview {

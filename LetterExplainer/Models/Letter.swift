@@ -13,6 +13,9 @@ final class Letter {
     /// Saved translations, one per language, so each is only made once.
     var translationsJSON: Data?
 
+    /// True once the person says they have handled this letter.
+    var isDone: Bool = false
+
     var displayTitle: String {
         "Letter – \(dateAdded.formatted(date: .abbreviated, time: .omitted))"
     }
