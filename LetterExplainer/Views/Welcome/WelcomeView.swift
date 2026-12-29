@@ -1,16 +1,17 @@
 // Views/Welcome/WelcomeView.swift
-// The animated welcome, shown the first time the app opens.
+// The animated welcome, shown every time the app starts.
 //
 // What happens, in order:
-//   1. "Welcome" changes from language to language in the middle of the
-//      screen, slowly at first and then faster and faster.
+//   1. The greeting changes from language to language in the middle of the
+//      screen, faster and faster. It starts with Spanish, not English.
 //   2. The languages rush together into one big "Welcome".
 //   3. The word turns into an envelope. It opens and a letter with the name
 //      "Sobre" slides out.
 //   4. The privacy sentence, the language choice and the Continue button
-//      fade in.
+//      fade in. This is only for the first time. After that, the app goes
+//      to Home by itself.
 //
-// A tap jumps to the end. If Reduce Motion is on, everything simply fades in.
+// A tap jumps to the end, or to Home if it isn't the first time. If Reduce Motion is on, everything simply fades in.
 // VoiceOver reads the name and tagline, not every greeting.
 
 import SwiftUI
@@ -18,16 +19,19 @@ import UIKit
 
 struct WelcomeView: View {
 
-    /// Called when the user taps Continue.
+    /// True until the person has tapped Continue once.
+    var isFirstTime: Bool
+
+    /// Called when it's time to show Home.
     var onFinish: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         if reduceMotion {
-            ReducedMotionWelcome(onFinish: onFinish)
+            ReducedMotionWelcome(isFirstTime: isFirstTime, onFinish: onFinish)
         } else {
-            AnimatedWelcome(onFinish: onFinish)
+            AnimatedWelcome(isFirstTime: isFirstTime, onFinish: onFinish)
         }
     }
 }
@@ -38,6 +42,7 @@ struct WelcomeView: View {
 
 private struct AnimatedWelcome: View {
 
+    var isFirstTime: Bool
     var onFinish: () -> Void
 
     private enum Phase {
@@ -53,8 +58,9 @@ private struct AnimatedWelcome: View {
     @State private var finaleShown = false
     @State private var skipped = false
 
+    // No English here: "Welcome" is saved for the big word at the end.
     private let greetings = [
-        "Welcome", "Bienvenidos", "Bienvenue", "Willkommen", "Benvenuti",
+        "Bienvenidos", "Bienvenue", "Willkommen", "Benvenuti",
         "Boas-vindas", "Welkom", "Velkommen", "Välkommen", "Witamy",
         "Добро пожаловать", "Ласкаво просимо", "Hoş geldiniz", "Chào mừng",
         "Selamat datang", "欢迎", "歡迎", "ようこそ", "환영합니다",
@@ -148,7 +154,13 @@ private struct AnimatedWelcome: View {
         withAnimation(.spring(response: 0.6, dampingFraction: 0.75)) { letterOut = true }
         guard await wait(0.7) else { return }
 
-        // 4. The privacy sentence and the button.
+        // 4. The privacy sentence and the button, or straight on to Home.
+        guard isFirstTime else {
+            guard await wait(0.6) else { return }
+            skipped = true  // A late tap must not finish a second time.
+            onFinish()
+            return
+        }
         withAnimation(.easeIn(duration: 0.4)) { finaleShown = true }
     }
 
@@ -166,6 +178,10 @@ private struct AnimatedWelcome: View {
     private func skipToEnd() {
         guard !finaleShown, !skipped else { return }
         skipped = true
+        guard isFirstTime else {
+            onFinish()
+            return
+        }
         withAnimation(.easeOut(duration: 0.3)) {
             phase = .envelope
             bigWordArrived = true
@@ -183,6 +199,7 @@ private struct AnimatedWelcome: View {
 
 private struct ReducedMotionWelcome: View {
 
+    var isFirstTime: Bool
     var onFinish: () -> Void
     @State private var visible = false
 
@@ -192,7 +209,7 @@ private struct ReducedMotionWelcome: View {
 
             VStack(spacing: 20) {
                 Spacer()
-                Text("Welcome · Bienvenidos · 欢迎 · أهلاً وسهلاً")
+                Text("Bienvenidos · 欢迎 · أهلاً وسهلاً · Welcome")
                     .font(.system(.headline, design: .serif))
                     .foregroundStyle(Color.welcomeInk.opacity(0.75))
                     .multilineTextAlignment(.center)
@@ -206,9 +223,16 @@ private struct ReducedMotionWelcome: View {
                     .foregroundStyle(Color.welcomeInk.opacity(0.75))
                     .multilineTextAlignment(.center)
                 Spacer()
-                WelcomeFooter(onFinish: onFinish)
+                if isFirstTime {
+                    WelcomeFooter(onFinish: onFinish)
+                }
             }
             .opacity(visible ? 1 : 0)
+        }
+        .task {
+            guard !isFirstTime else { return }
+            try? await Task.sleep(for: .seconds(2))
+            if !Task.isCancelled { onFinish() }
         }
         .onAppear {
             withAnimation(.easeIn(duration: 0.6)) { visible = true }
@@ -358,5 +382,5 @@ private extension Color {
 }
 
 #Preview {
-    WelcomeView(onFinish: {})
+    WelcomeView(isFirstTime: true, onFinish: {})
 }
